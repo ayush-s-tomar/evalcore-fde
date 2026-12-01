@@ -17,6 +17,23 @@ store = Store(os.getenv("EVAL_DB", "data/evalcore.db"))
 env = jinja2.Environment(loader=jinja2.FileSystemLoader(Path(__file__).parent / "templates"), autoescape=True)
 
 
+@app.on_event("startup")
+def seed_demo_runs():
+    """Free plan wipes the DB on restart, so recreate the demo test set and two runs on boot."""
+    if os.getenv("SEED_DEMO_RUNS", "1") != "1":
+        return
+    try:
+        import subprocess, sys
+        py = sys.executable
+        subprocess.run([py, "-m", "evalcore.cli", "seed-demo"], check=False)
+        subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "demo_qa",
+                        "--testset", "demo_qa", "--seed", "7"], check=False)
+        subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "demo_qa",
+                        "--testset", "demo_qa", "--target", "broken=true", "--seed", "7"], check=False)
+    except Exception as e:  # never block the server from starting
+        print(f"[startup] demo seeding skipped: {e}")
+
+
 def page(name, **ctx):
     return HTMLResponse(env.get_template(name).render(**ctx))
 
