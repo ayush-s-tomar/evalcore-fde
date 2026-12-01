@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: evalcore
+    runtime: python
+    buildCommand: pip install -r requirements.txt && python -m evalcore.cli seed-demo
+    startCommand: uvicorn evalcore.api:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: EVAL_DB
+        value: data/evalcore.db

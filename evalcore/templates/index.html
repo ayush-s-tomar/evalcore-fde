@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block body %}
+<h2>Runs</h2>
+<table><tr><th>Run</th><th>App</th><th>When</th><th>Verdict</th></tr>
+{% for id, created, app, certified in runs %}
+<tr><td><a href="/runs/{{ id }}">{{ id }}</a></td><td>{{ app }}</td><td>{{ created }}</td>
+<td class="{{ 'pass' if certified else 'fail' }}">{{ 'CERTIFIED' if certified else 'NOT CERTIFIED' }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">No runs yet.</td></tr>{% endfor %}</table>
+<h2>Test sets</h2>
+<table><tr><th>Name</th><th>Version</th><th>Status</th><th>Checksum</th></tr>
+{% for name, version, status, checksum in testsets %}
+<tr><td>{{ name }}</td><td>v{{ version }}</td><td>{{ status }}</td><td><code>{{ (checksum or '')[:16] }}</code></td></tr>
+{% endfor %}</table>{% endblock %}

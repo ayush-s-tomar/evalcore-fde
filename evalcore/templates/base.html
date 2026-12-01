@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}EvalCore{% endblock %}</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--line:#ddd;--ok:#0a7d33;--bad:#b3261e;--na:#8a6d00;--card:#f6f6f6}
+@media (prefers-color-scheme:dark){:root{--bg:#141414;--fg:#eee;--mut:#9a9a9a;--line:#333;--ok:#5fd68a;--bad:#ff8a80;--na:#e3c15a;--card:#1e1e1e}}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:20px}
+a{color:inherit}table{border-collapse:collapse;width:100%;margin:10px 0;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--line);padding:6px 10px;text-align:left;vertical-align:top}
+.card{background:var(--card);border-radius:8px;padding:12px 16px;margin:12px 0}
+.pass{color:var(--ok);font-weight:600}.fail,.error{color:var(--bad);font-weight:600}.not_applicable{color:var(--na);font-weight:600}
+.big{font-size:22px;font-weight:700}code,pre{font:13px ui-monospace,monospace;white-space:pre-wrap;word-break:break-word}
+.mut{color:var(--mut)}
+</style></head><body>
+<p><a href="/"><b>EvalCore</b></a> <span class="mut">pluggable evaluation service</span></p>
+{% block body %}{% endblock %}</body></html>

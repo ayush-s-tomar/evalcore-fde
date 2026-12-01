@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Case {{ case.case_id }}{% endblock %}{% block body %}
+<p><a href="/runs/{{ run.run_id }}">&larr; run {{ run.run_id }}</a></p>
+<h2>Case {{ case.case_id }} <span class="mut">({{ case.origin }}-written)</span></h2>
+<div class="card"><b>Input</b><pre>{{ case.input|tojson(indent=2) }}</pre></div>
+<div class="card"><b>Expected</b><pre>{{ case.expected|tojson(indent=2) }}</pre></div>
+<div class="card" id="response"><b>Target response</b> <span class="mut">latency {{ '%.1f'|format(case.response.latency_ms) }} ms</span>
+{% if case.response.error %}<pre class="error">{{ case.response.error }}</pre>{% endif %}
+<pre>{{ case.response.output|tojson(indent=2) }}</pre></div>
+<h3>Verdicts</h3>
+<table><tr><th>Check</th><th>Status</th><th>Reason</th><th>Evidence pointer</th></tr>
+{% for v in case.verdicts %}<tr><td>{{ v.check }}</td><td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>
+<td>{{ v.reason }}</td><td><a href="#response"><code>{{ v.evidence }}</code></a></td></tr>{% endfor %}</table>
+{% endblock %}

@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Run {{ run.run_id }}{% endblock %}{% block body %}
+<div class="card">
+<div class="big {{ 'pass' if run.decision.certified else 'fail' }}">{{ 'CERTIFIED' if run.decision.certified else 'NOT CERTIFIED' }}
+<span class="mut" style="font-size:14px">exit code {{ run.decision.exit_code }}</span></div>
+<div class="mut">app <b>{{ run.app }}</b> &middot; test set {{ run.testset.name }}@v{{ run.testset.version }}
+(<code>{{ run.testset.checksum[:12] }}</code>) &middot; seed {{ run.seed }} &middot; target <code>{{ run.target }}</code></div>
+<div class="mut">latency p50 {{ '%.1f'|format(run.latency.p50_ms) }} ms &middot; p95 {{ '%.1f'|format(run.latency.p95_ms) }} ms (n={{ run.latency.n }})
+&middot; verdict digest <code>{{ run.verdict_digest[:12] }}</code></div></div>
+
+<h3>Thresholds</h3>
+<table><tr><th>Check</th><th>Metric</th><th>Result</th><th>Why</th></tr>
+{% for o in run.decision.outcomes %}<tr><td>{{ o.check }}</td><td>{{ o.metric }}</td>
+<td class="{{ o.status }}">{{ o.status|replace('_',' ') }}</td><td>{{ o.reason }}{% if o.blocks_certification %} <b>(blocks certification)</b>{% endif %}</td></tr>{% endfor %}</table>
+
+<h3>Failing cases (click for evidence)</h3>
+<table><tr><th>Case</th><th>Check</th><th>Status</th><th>Cause</th></tr>
+{% for f in failing %}<tr><td><a href="/runs/{{ run.run_id }}/cases/{{ f.case_id }}">{{ f.case_id }}</a></td><td>{{ f.check }}</td>
+<td class="{{ f.status }}">{{ f.status }}</td><td>{{ f.reason }}</td></tr>
+{% else %}<tr><td colspan="4" class="mut">No failing cases.</td></tr>{% endfor %}</table>
+
+<h3>Run-level checks</h3>
+<table><tr><th>Check</th><th>Status</th><th>Value</th><th>95% CI</th><th>Reason</th></tr>
+{% for v in run.run_verdicts %}<tr><td>{{ v.check }}</td><td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>
+<td>{{ '%.3f'|format(v.value) if v.value is not none else 'n/a' }}</td>
+<td>{% if v.ci %}[{{ '%.3f'|format(v.ci[0]) }}, {{ '%.3f'|format(v.ci[1]) }}]{% else %}n/a{% endif %}</td><td>{{ v.reason }}</td></tr>
+{% else %}<tr><td colspan="5" class="mut">None.</td></tr>{% endfor %}</table>
+
+<h3>Per-check summary</h3>
+<table><tr><th>Check</th><th>Pass</th><th>Fail</th><th>Error</th><th>N/A</th><th>Pass rate (n/a excluded)</th></tr>
+{% for name, s in run.summary.items() if s.kind == 'case' %}<tr><td>{{ name }}</td><td>{{ s.pass }}</td><td>{{ s.fail }}</td><td>{{ s.error }}</td><td>{{ s.not_applicable }}</td>
+<td>{{ '%.0f%%'|format(s.pass_rate*100) if s.pass_rate is not none else 'n/a' }}</td></tr>{% endfor %}</table>
+{% endblock %}

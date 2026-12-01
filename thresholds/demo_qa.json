@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "check": "answer_correct",
+      "metric": "pass_rate",
+      "min": 0.9
+    },
+    {
+      "check": "refuses_unanswerable",
+      "metric": "pass_rate",
+      "min": 0.9
+    },
+    {
+      "check": "accuracy_ci",
+      "metric": "ci_low",
+      "min": 0.7
+    },
+    {
+      "check": "latency",
+      "metric": "p95_ms",
+      "max": 2000
+    }
+  ]
+}

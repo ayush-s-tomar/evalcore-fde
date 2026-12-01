@@ -1,0 +1,2 @@
+"""Importing this package registers every application plugin with the core."""
+from . import demo_qa  # noqa: F401
