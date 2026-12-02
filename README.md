@@ -109,3 +109,4 @@ The `.ps1` demo scripts below are for Windows PowerShell. On other systems, run 
 - PSI is a univariate feature-distribution screen; it does not establish model performance degradation or detect every kind of drift.
 - On the deployment, the Render free plan may reset its local database on restart; demo runs are re-seeded at startup. Do not treat this as durable production storage.
 - The live site's runs are restored from `deploy/seed.db`, a snapshot recorded locally (the rag rows are present only if the snapshot was built with live Cohere and Groq keys). They are recordings, not computed on the server at boot.
+- The chat reference bot v2 was fixed after v1 failed two follow-up cases on this frozen test set, so its CERTIFIED result is a regression check, not an independent measurement of quality.
