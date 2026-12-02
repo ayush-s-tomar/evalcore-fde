@@ -1,0 +1,51 @@
+{
+  "checks": [
+    {
+      "check": "prediction_valid",
+      "metric": "pass_rate",
+      "min": 1.0
+    },
+    {
+      "check": "auc",
+      "metric": "ci_low",
+      "min": 0.65
+    },
+    {
+      "check": "accuracy",
+      "metric": "ci_low",
+      "min": 0.65
+    },
+    {
+      "check": "f1",
+      "metric": "ci_low",
+      "min": 0.72
+    },
+    {
+      "check": "ece",
+      "metric": "value",
+      "max": 0.1
+    },
+    {
+      "check": "fairness_selection_ratio",
+      "metric": "value",
+      "min": 0.8,
+      "required": false
+    },
+    {
+      "check": "fairness_equal_opportunity_gap",
+      "metric": "value",
+      "max": 0.15,
+      "required": false
+    },
+    {
+      "check": "drift_psi",
+      "metric": "value",
+      "max": 0.25
+    },
+    {
+      "check": "latency",
+      "metric": "p95_ms",
+      "max": 3000
+    }
+  ]
+}

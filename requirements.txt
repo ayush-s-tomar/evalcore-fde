@@ -3,3 +3,5 @@ uvicorn
 jinja2
 httpx
 pytest
+numpy
+scikit-learn

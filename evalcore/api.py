@@ -30,6 +30,12 @@ def _seed():
         for m in ("northwind-ref", "northwind-weak"):
             subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "chat", "--testset", "chat_policy",
                             "--target", f"model={m}", "seed=7", "--seed", "7"], check=False)
+        subprocess.run([py, "-m", "apps.ml.seed"], check=False)
+        for tgt in (["model=logreg", "sensitive=sex"], ["model=tree", "sensitive=sex"]):
+            subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "ml", "--testset", "ml_credit_holdout",
+                            "--target", *tgt, "--seed", "7"], check=False)
+        subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "ml", "--testset", "ml_credit_drifted",
+                        "--target", "model=logreg", "sensitive=sex", "--seed", "7"], check=False)
     except Exception as e:
         print(f"[startup] demo seeding skipped: {e}")
 
@@ -150,3 +156,11 @@ def case_page(run_id: str, case_id: str):
     if not case:
         raise HTTPException(404, "case not found")
     return page("case.html", run=run, case=case)
+
+
+# Option C: the prediction endpoint that the ML evaluation targets (POST /ml/predict/{model})
+try:
+    from apps.ml.server import router as _ml_router
+    app.include_router(_ml_router)
+except Exception as _e:  # never stop the core from starting
+    print(f"[api] ml endpoint not mounted: {_e}")
