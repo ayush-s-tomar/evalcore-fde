@@ -26,6 +26,10 @@ def _seed():
                         "--testset", "demo_qa", "--seed", "7"], check=False)
         subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "demo_qa",
                         "--testset", "demo_qa", "--target", "broken=true", "--seed", "7"], check=False)
+        subprocess.run([py, "-m", "apps.chat.seed"], check=False)
+        for m in ("northwind-ref", "northwind-weak"):
+            subprocess.run([py, "-m", "evalcore.cli", "run", "--app", "chat", "--testset", "chat_policy",
+                            "--target", f"model={m}", "seed=7", "--seed", "7"], check=False)
     except Exception as e:
         print(f"[startup] demo seeding skipped: {e}")
 
