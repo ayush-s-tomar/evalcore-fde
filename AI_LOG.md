@@ -1,17 +1,21 @@
 # AI Usage Log
-> Fill the bracketed parts honestly before submitting. Reviewers read this closely.
+> Prompt summaries below are not verbatim: the original exact prompt wording was not retained.
 
 ## Tools used
-- Claude (chat): planning, core design, first draft of `evalcore/` and tests. [add: Claude Code / Cursor / others and what for]
+- Claude (chat): planning, core design, first drafts of `evalcore/`, application connectors and tests. The repository owner reviewed the changes and ran the local test suite and demonstration scripts.
+- AI-generated code was treated as a draft: commands, outputs, edge cases and published results were checked locally before being described as complete.
 
 ## The 5-10 prompts that mattered most
-1. [paste the prompt that defined the architecture (core vs connector split)]
-2. [paste the prompt for the Verdict rules (n/a is not 0, error = fail)]
-3. [paste ...]
+1. Design a pluggable evaluation architecture where a stable core can run different applications through connectors and checks.
+2. Make verdicts explicit and auditable: `not_applicable` is not zero, errors affect certification, and every finding has a reason and evidence pointer.
+3. Add frozen, checksum-verified test sets and require human review for AI-drafted cases before publication.
+4. Add an offline RAG/chat demonstration with correctness, refusal, multi-turn and prompt-injection checks.
+5. Add an ML demonstration that measures predictive quality, calibration, fairness, drift and latency with configurable thresholds.
+6. Add deterministic seeds, meaningful failure examples, CLI/API support and automated tests.
 
 ## Two places the AI was wrong, and how I caught it
-1. [what the AI got wrong -> how you noticed (test, run, reading the code) -> fix]
-2. [...]
+1. A generated PowerShell runner used `$live` alongside a `-Live` switch. PowerShell variable names are case-insensitive, so the runner tried to assign a string to the switch. Running the script exposed the error; the variable was renamed and the runner was tested again.
+2. The chat review helper matched short required facts by raw substring anywhere in the policy corpus. Reviewing the rendered cases showed that a fact such as `14` could display an unrelated document. Evidence is now explicitly mapped by case to its supporting policy document, with regression tests for the `14` and `45` cases and review output.
 
 ## Rules files I wrote for the AI
 - `CLAUDE.md` (repo root): the 9 non-negotiable rules the AI must follow.
@@ -23,5 +27,7 @@
 - Leaking setting: run_rag.ps1 set RAG_MIN_SCORE (tuned for Cohere) and it stayed set in my terminal. The next pytest run used it and one offline test failed. The code was fine; the environment was wrong. Fix: run_chat.ps1 clears it, and I clear it before running tests.
 - PowerShell bugs in AI-written scripts: a variable named $live clashed with the -Live switch (PowerShell ignores case), and a function's output was captured instead of printed. Fix: renamed the variable and piped output to the screen.
 - README code fences were lost when copying a command, so two sections rendered as one paragraph. Fix: indented code blocks.
-- Reviewer weakness found: in the chat review, evidence for short facts like "14" or "45" showed unrelated documents because it matches the number anywhere. The test data is correct (each fact exists in the right document), but the reviewer display is misleading. Not fixed yet.
+- Reviewer weakness found and fixed: the chat review previously matched short facts like "14" or "45" anywhere in the corpus, potentially showing unrelated documents. Evidence is now explicitly mapped by case, and tests cover the source selection and rendered review screen.
 - Honest limits: the chat reference bots are offline, so their latency (about 1 ms) says nothing about a real model. The RAG corpus is small and synthetic, so MRR is 1.0. The good RAG target passes no_over_refusal at exactly 0.90 against a 0.90 bar.
+- ML evaluation review: the original metric path could report a non-finite value such as one-class AUC as a passing measurement. Undefined AUC is now explicitly not applicable, non-finite values are blocked from certification, and AUC bootstrap samples preserve the observed class counts. Regression tests cover these edge cases.
+- Final local verification after these fixes: `pytest -q` -> 70 passed. This is a local test result, not a claim that an external production deployment was exercised.

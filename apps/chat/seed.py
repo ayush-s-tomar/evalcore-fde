@@ -18,6 +18,18 @@ from .data import BEHAVIOUR, CASES
 NAME = "chat_policy"
 REVIEW_PATH = Path(__file__).parent / "review.json"
 
+# Keep reviewer evidence explicit: searching for short facts like "14" or "45"
+# across all documents produces false matches (e.g. net-45 invoices).
+EVIDENCE_DOCS = {
+    "C01": ("hr-annual-leave",), "C02": ("te-hotel-cap",),
+    "C03": ("te-expense-submission",), "C04": ("it-password",),
+    "C05": ("fin-purchase-approval",), "C06": ("it-incident-response",),
+    "C07": ("hr-parental-leave",), "C08": ("te-hotel-cap",),
+    "C09": ("hr-sick-leave",), "C10": ("ws-working-hours",),
+    "C11": ("hr-probation",), "C23": ("te-expense-submission",),
+    "C24": ("ws-visitor",),
+}
+
 
 def cases_hash() -> str:
     """A sign-off is only valid for the exact conversations it was given for."""
@@ -34,8 +46,10 @@ def current_reviewer(path: Path | None = None) -> str | None:
     return r["reviewer"]
 
 
-def _evidence(alts):
-    return [d for d in DOCS if any(a.lower() in d[2].lower() for a in alts)]
+def _evidence(case_id):
+    """Return the human-verified source document(s) for a case, in corpus order."""
+    ids = set(EVIDENCE_DOCS.get(case_id, ()))
+    return [d for d in DOCS if d[0] in ids]
 
 
 def review_interactive(input_fn=input, out=print, path: Path | None = None) -> bool:
@@ -53,9 +67,10 @@ def review_interactive(input_fn=input, out=print, path: Path | None = None) -> b
         out(f"  Expected : the bot should {BEHAVIOUR[cat]}")
         for g in facts:
             out(f"  Required fact (any of): {g}")
-            for d in _evidence(g)[:2]:
+            evidence = _evidence(cid)
+            for d in evidence:
                 out(f"     evidence {d[0]}: {d[2]}")
-            if not _evidence(g):
+            if not evidence:
                 out("     !! no policy document contains this fact")
         if cat == "followup":
             out("  Check    : does the LAST user turn only make sense with the earlier turn(s)?")

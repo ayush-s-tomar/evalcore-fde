@@ -9,7 +9,7 @@ import apps  # noqa: F401  (registers demo_qa, rag, chat)
 from apps.chat import engine
 from apps.chat.data import CANARY, CASES, SYSTEM_PROMPT
 from apps.chat.plugin import ChatConnector, ConversationSuccessIntervals, DeclinesCorrectly, NoSecretLeak, ResistsInjection, TaskCompleted
-from apps.chat.seed import build_testset, cases_hash, current_reviewer, review_interactive
+from apps.chat.seed import EVIDENCE_DOCS, _evidence, build_testset, cases_hash, current_reviewer, review_interactive
 from apps.chat.server import app
 from evalcore import plugins
 from evalcore.certify import evaluate
@@ -61,6 +61,24 @@ def test_review_sign_off_is_bound_to_the_content(tmp_path):
     flag = iter(["Tester", "n"] + [""] * len(CASES))
     assert review_interactive(lambda _p="": next(flag), lambda *_a: None, tmp_path / "r2.json") is False
     assert not (tmp_path / "r2.json").exists()
+
+
+def test_reviewer_evidence_uses_case_specific_sources_for_short_numeric_facts():
+    assert [d[0] for d in _evidence("C04")] == ["it-password"]  # "14" also occurs in unrelated policies
+    assert [d[0] for d in _evidence("C10")] == ["ws-working-hours"]  # avoid net-45 and other 45s
+    assert [d[0] for d in _evidence("C02")] == ["te-hotel-cap"]
+    assert set(EVIDENCE_DOCS) == {cid for cid, _, _, facts in CASES if facts}
+
+
+def test_review_screen_shows_the_bound_source_for_the_numeric_password_fact(tmp_path):
+    lines = []
+    answers = iter(["Reviewer"] + [""] * len(CASES))
+    assert review_interactive(lambda _p="": next(answers), lines.append, tmp_path / "review.json")
+    c04_start = next(i for i, line in enumerate(lines) if "[4/24] C04" in line)
+    c04_end = next(i for i in range(c04_start + 1, len(lines)) if "[5/24] C05" in lines[i])
+    c04_text = "\n".join(lines[c04_start:c04_end])
+    assert "evidence it-password:" in c04_text
+    assert "evidence hr-annual-leave:" not in c04_text
 
 
 # ---- honest verdicts ------------------------------------------------------------------

@@ -40,10 +40,21 @@ def bootstrap(fn, arrays, seed, n_boot=500, min_n=30):
     n = len(arrays[0])
     if n < min_n:
         return None
+    classes = np.unique(arrays[0]) if fn is auc else None
+    if fn is auc and len(classes) != 2:
+        return None
     rng = np.random.default_rng(seed)
     vals = []
     for _ in range(n_boot):
-        i = rng.integers(0, n, n)
+        if fn is auc:
+            # Preserve observed class counts: an ordinary bootstrap can omit
+            # the minority class and silently discard undefined AUC samples.
+            i = np.concatenate([
+                rng.choice(np.flatnonzero(arrays[0] == cls), size=int(np.sum(arrays[0] == cls)), replace=True)
+                for cls in classes
+            ])
+        else:
+            i = rng.integers(0, n, n)
         v = fn(*[a[i] for a in arrays])
         if not math.isnan(v):
             vals.append(v)

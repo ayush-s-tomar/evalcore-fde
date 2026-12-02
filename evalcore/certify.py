@@ -7,6 +7,7 @@ Honesty rules:
 """
 from __future__ import annotations
 
+import math
 from statistics import fmean
 
 
@@ -55,6 +56,8 @@ def evaluate(run: dict, thresholds: dict) -> dict:
             if observed is None:
                 reason = (s.get("reason") if s["kind"] == "run" else None) or f"'{metric}' not computable (no applicable cases)"
                 status = "not_applicable"
+            elif isinstance(observed, (int, float)) and not math.isfinite(observed):
+                status, reason = "fail", f"'{metric}' is non-finite ({observed!r}); refusing to certify it"
         if status is None:
             lo, hi = t.get("min"), t.get("max")
             ok = (lo is None or observed >= lo) and (hi is None or observed <= hi)

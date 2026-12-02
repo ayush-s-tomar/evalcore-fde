@@ -73,6 +73,15 @@ def test_bootstrap_is_reproducible_and_refuses_tiny_samples():
     assert M.bootstrap(M.auc, [y[:10], p[:10]], seed=3) is None
 
 
+def test_auc_bootstrap_preserves_rare_class_and_one_class_auc_is_not_applicable():
+    y = np.array([0] * 98 + [1] * 2)
+    p = np.linspace(0.01, 0.99, len(y))
+    ci = M.bootstrap(M.auc, [y, p], seed=3)
+    assert ci is not None and all(np.isfinite(ci))
+    assert M.bootstrap(M.auc, [np.ones(40, dtype=int), p[:40]], seed=3) is None
+    assert np.isnan(M.auc(np.ones(40, dtype=int), p[:40]))
+
+
 # ---- end to end -------------------------------------------------------------------------------
 def test_good_model_is_certified_and_weak_models_are_not():
     _, good = run({"model": "logreg", "sensitive": "sex"})
@@ -107,6 +116,31 @@ def test_groups_too_small_to_compare_are_not_applicable():
         resp[f"X{k:02d}"] = Response(output={"proba": 0.7, "pred": 1, "sensitive": "sex"})
     vs = {v.check: v for v in MLMetrics().run(cases, resp, seed=1)}
     assert vs["fairness_selection_ratio"].status.value == "not_applicable" and "too small" in vs["fairness_selection_ratio"].reason
+
+
+def test_one_class_auc_and_empty_test_set_never_pass_or_crash():
+    s = models.state()
+    cases, resp = [], {}
+    for k in range(40):
+        cid = f"S{k:02d}"
+        feats = {c: s["rows"][k][c] for c in FEATURES}
+        cases.append(Case(cid, feats, {"label": 1, "attrs": s["attrs"][k]}))
+        resp[cid] = Response(output={"proba": 0.8, "sensitive": ""})
+    verdicts = {v.check: v for v in MLMetrics().run(cases, resp, seed=1)}
+    assert verdicts["auc"].status.value == "not_applicable" and verdicts["auc"].value is None
+    decision = evaluate({"results": [], "run_verdicts": [verdicts["auc"].to_dict()],
+                         "latency": {"n": 0, "p50_ms": None, "p95_ms": None}},
+                        {"checks": [{"check": "auc", "metric": "ci_low", "min": 0.5}]})
+    assert not decision["certified"]
+    assert all(v.status.value == "error" for v in MLMetrics().run([], {}, seed=1))
+
+
+def test_nan_metric_cannot_satisfy_a_certification_threshold():
+    run_ = {"results": [], "run_verdicts": [{"check": "auc", "status": "pass", "reason": "bad", "evidence": "run_verdicts",
+                                                "value": float("nan"), "ci": [float("nan"), 1.0]}],
+            "latency": {"n": 0, "p50_ms": None, "p95_ms": None}}
+    result = evaluate(run_, {"checks": [{"check": "auc", "metric": "ci_low", "min": 0.5}]})
+    assert not result["certified"] and result["outcomes"][0]["status"] == "fail"
 
 
 def test_fairness_verdicts_carry_intervals_and_group_numbers():

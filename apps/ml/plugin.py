@@ -65,7 +65,11 @@ class PredictionValid(CaseCheck):
 
 
 def _measured(name, reason, value, ci, evidence="run_verdicts"):
-    return Verdict.passed(name, reason, evidence, value=float(value), ci=tuple(float(x) for x in ci) if ci else None)
+    value = float(value)
+    bounds = tuple(float(x) for x in ci) if ci else None
+    if not math.isfinite(value) or (bounds and not all(math.isfinite(x) for x in bounds)):
+        return Verdict.error(name, f"non-finite metric result; refusing to report or certify it: {reason}", evidence)
+    return Verdict.passed(name, reason, evidence, value=value, ci=bounds)
 
 
 class MLMetrics(RunCheck):
@@ -74,6 +78,8 @@ class MLMetrics(RunCheck):
     ALL = ["auc", "f1", "accuracy", "ece", "fairness_selection_ratio", "fairness_equal_opportunity_gap", "drift_psi"]
 
     def run(self, cases, responses, seed):
+        if not cases:
+            return [Verdict.error(n, "cannot compute ML metrics for an empty test set", "run_verdicts") for n in self.ALL]
         bad = [c.id for c in cases if responses[c.id].error]
         if bad:
             return [Verdict.error(n, f"{len(bad)} of {len(cases)} predictions failed (first: {bad[0]}), so this metric was not computed",
@@ -81,10 +87,16 @@ class MLMetrics(RunCheck):
         cases = sorted(cases, key=lambda c: c.id)
         y = np.array([c.expected["label"] for c in cases])
         p = np.array([responses[c.id].output["proba"] for c in cases])
+        if not np.all(np.isfinite(p)) or np.any((p < 0) | (p > 1)):
+            return [Verdict.error(n, "prediction probabilities must be finite values between 0 and 1", "run_verdicts") for n in self.ALL]
         pred = (p >= 0.5).astype(int)
         n, out = len(cases), []
         for name, fn in (("auc", M.auc), ("f1", M.f1), ("accuracy", M.accuracy), ("ece", M.ece)):
-            v, ci = fn(y, p), M.bootstrap(fn, [y, p], seed)
+            v = fn(y, p)
+            if not math.isfinite(float(v)):
+                out.append(Verdict.na(name, f"{name.upper()} is undefined for this test set (AUC requires both label classes)", "run_verdicts"))
+                continue
+            ci = M.bootstrap(fn, [y, p], seed)
             note = "" if ci else f" (n={n} is too small for an interval)"
             out.append(_measured(name, f"{name.upper() if name in ('auc', 'ece') else name} = {v:.3f} on n={n}, 95% bootstrap CI (seed {seed}){note}", v, ci))
         out += self._fairness(cases, responses, y, pred, seed)
