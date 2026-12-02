@@ -1,13 +1,30 @@
-{% extends "base.html" %}{% block title %}Case {{ case.case_id }}{% endblock %}{% block body %}
-<p><a href="/runs/{{ run.run_id }}">&larr; run {{ run.run_id }}</a></p>
-<h2>Case {{ case.case_id }} <span class="mut">({{ case.origin }}-written)</span></h2>
-<div class="card"><b>Input</b><pre>{{ case.input|tojson(indent=2) }}</pre></div>
-<div class="card"><b>Expected</b><pre>{{ case.expected|tojson(indent=2) }}</pre></div>
-<div class="card" id="response"><b>Target response</b> <span class="mut">latency {{ '%.1f'|format(case.response.latency_ms) }} ms</span>
-{% if case.response.error %}<pre class="error">{{ case.response.error }}</pre>{% endif %}
-<pre>{{ case.response.output|tojson(indent=2) }}</pre></div>
-<h3>Verdicts</h3>
-<table><tr><th>Check</th><th>Status</th><th>Reason</th><th>Evidence pointer</th></tr>
-{% for v in case.verdicts %}<tr><td>{{ v.check }}</td><td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>
-<td>{{ v.reason }}</td><td><a href="#response"><code>{{ v.evidence }}</code></a></td></tr>{% endfor %}</table>
+{% extends "base.html" %}
+{% block title %}{{ case.case_id }} · {{ run.app }} · EvalCore{% endblock %}
+{% block body %}
+<a class="back-link" href="/runs/{{ run.run_id }}">← Back to run {{ run.run_id[:12] }}</a>
+<section class="detail-hero">
+  <div>
+    <p class="eyebrow">Case evidence · {{ run.app }} · {{ case.origin }}-written</p>
+    <h1 class="detail-title">Case {{ case.case_id }}</h1>
+    <div class="detail-meta"><span>Run <b>{{ run.run_id[:12] }}</b></span><span>Response latency <b>{{ '%.1f'|format(case.response.latency_ms) }} ms</b></span><span>Checks <b>{{ case.verdicts|length }}</b></span></div>
+  </div>
+  {% set case_failed = case.verdicts|selectattr('status','in',['fail','error'])|list %}
+  <span class="status-pill {{ 'fail' if case_failed else 'pass' }}">{{ 'NEEDS ATTENTION' if case_failed else 'CASE PASSED' }}</span>
+</section>
+<div class="callout"><span class="callout-mark">i</span><span>This evidence view ties the expected behavior to the target response and the checks that produced the verdict. Use it to explain the decision, not just the score.</span></div>
+<div class="metric-grid evidence-grid">
+  <section class="panel" style="padding:18px"><h2>Expected behavior</h2><pre>{{ case.expected|tojson(indent=2) }}</pre></section>
+  <section class="panel" style="padding:18px"><h2>Target response</h2>{% if case.response.error %}<pre class="error">{{ case.response.error }}</pre>{% endif %}<pre>{{ case.response.output|tojson(indent=2) }}</pre></section>
+</div>
+<section class="table-section">
+  <h2>Check results</h2><p class="section-note">Each check reports its verdict, reason, and evidence pointer.</p>
+  <div class="panel table-wrap"><table><thead><tr><th>Check</th><th>Verdict</th><th>Reason</th><th>Evidence</th></tr></thead><tbody>
+    {% for v in case.verdicts %}<tr><td><strong>{{ v.check }}</strong></td><td><span class="status-pill {{ 'pass' if v.status == 'pass' else ('na' if v.status == 'not_applicable' else 'fail') }}">{{ v.status|replace('_',' ') }}</span></td><td>{{ v.reason }}</td><td><a href="#target-response"><code>{{ v.evidence }}</code></a></td></tr>
+    {% else %}<tr><td colspan="4"><div class="empty-state">No check results were recorded for this case.</div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+<section class="table-section" id="target-response">
+  <h2>Raw target response</h2><p class="section-note">The complete output used by the checks above.</p>
+  <div class="panel" style="padding:18px">{% if case.response.error %}<pre class="error">{{ case.response.error }}</pre>{% endif %}<pre>{{ case.response.output|tojson(indent=2) }}</pre></div>
+</section>
 {% endblock %}
