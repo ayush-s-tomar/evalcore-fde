@@ -15,6 +15,18 @@ import httpx
 
 from .data import chunk_docs
 
+
+def _check(r, who):
+    """Like raise_for_status, but keeps the API's own message (never the key) so failures can be diagnosed."""
+    if r.status_code >= 400:
+        body = (r.text or "")[:300].replace("\n", " ")
+        hint = " (key rejected: check for a typo, stray spaces/quotes, or an expired key)" if r.status_code in (401, 403) else ""
+        raise RuntimeError(f"{who} returned HTTP {r.status_code}: {body}{hint}")
+
+
+def _clean_key(v):
+    return (v or "").strip().strip("\"'").strip()
+
 STOP = set("a an the of to in on for and or is are be it its at by with as from that this what how do does i my me we our you your can may must "
            "who when which there any per each if so than then also".split())
 
@@ -89,7 +101,7 @@ class CohereEmbedder:
             if r.status_code in (429, 500, 502, 503) and attempt < 3:
                 time.sleep(2 ** attempt)
                 continue
-            r.raise_for_status()
+            _check(r, "Cohere embed")
             emb = r.json()["embeddings"]
             return emb["float"] if isinstance(emb, dict) else emb
         raise RuntimeError("cohere embed failed")
@@ -136,7 +148,7 @@ class GroqLLM:
             if r.status_code in (429, 500, 502, 503) and attempt < 4:
                 time.sleep(min(float(r.headers.get("retry-after", 2 ** attempt)), 20))
                 continue
-            r.raise_for_status()
+            _check(r, "Groq chat")
             text = (r.json()["choices"][0]["message"].get("content") or "").strip()
             if not text:
                 raise RuntimeError("Groq returned an empty answer")
@@ -149,7 +161,7 @@ _INDEX_CACHE: dict = {}
 
 
 def make_embedder(name: str = "auto", client=None):
-    key = os.getenv("COHERE_API_KEY")
+    key = _clean_key(os.getenv("COHERE_API_KEY"))
     if name == "cohere" or (name == "auto" and key):
         if not key:
             raise RuntimeError("COHERE_API_KEY is not set")
@@ -158,7 +170,7 @@ def make_embedder(name: str = "auto", client=None):
 
 
 def make_llm(name: str = "auto", client=None):
-    key = os.getenv("GROQ_API_KEY")
+    key = _clean_key(os.getenv("GROQ_API_KEY"))
     if name == "groq" or (name == "auto" and key):
         if not key:
             raise RuntimeError("GROQ_API_KEY is not set")

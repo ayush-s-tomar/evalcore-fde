@@ -19,7 +19,19 @@ def _kv(pairs):
     return out
 
 
+def _load_dotenv(path=".env"):
+    """Tiny .env reader (no dependency). Real environment variables win. .env is git-ignored."""
+    if not os.path.exists(path):
+        return
+    for line in open(path, encoding="utf-8"):
+        line = line.strip()
+        if line and not line.startswith("#") and "=" in line:
+            k, _, v = line.partition("=")
+            os.environ.setdefault(k.strip(), v.strip().strip("\"'"))
+
+
 def main(argv=None) -> int:
+    _load_dotenv()
     ap = argparse.ArgumentParser(prog="evalcore")
     ap.add_argument("--db", default=os.getenv("EVAL_DB", "data/evalcore.db"))
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -56,7 +68,14 @@ def main(argv=None) -> int:
                           load_thresholds(a.thresholds) if a.thresholds else None)
     d = run["decision"]
     print(f"run {run['run_id']}  {a.app}  testset {name}@v{run['testset']['version']}  seed={a.seed}")
-    print(f"latency p50={run['latency']['p50_ms']:.2f}ms p95={run['latency']['p95_ms']:.2f}ms (n={run['latency']['n']})")
+    lat = run["latency"]
+    fmt = lambda x: "n/a" if x is None else f"{x:.2f}ms"  # None means 'no successful call', never 0
+    print(f"latency p50={fmt(lat['p50_ms'])} p95={fmt(lat['p95_ms'])} (n={lat['n']})")
+    errs = [r for r in run["results"] if r["response"].get("error")]
+    if errs:
+        print(f"TARGET ERRORS: {len(errs)} of {len(run['results'])} calls failed. First: {errs[0]['case_id']}: {errs[0]['response']['error'][:300]}")
+        if len(errs) == len(run["results"]):
+            print("ALL calls failed, so this result says nothing about quality. Fix the target (keys? network?) and run again.")
     for o in d["outcomes"]:
         mark = {"pass": "PASS", "fail": "FAIL", "not_applicable": "N/A "}[o["status"]]
         print(f"  [{mark}] {o['check']}.{o['metric']}: {o['reason']}")

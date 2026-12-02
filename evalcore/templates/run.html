@@ -4,9 +4,11 @@
 <span class="mut" style="font-size:14px">exit code {{ run.decision.exit_code }}</span></div>
 <div class="mut">app <b>{{ run.app }}</b> &middot; test set {{ run.testset.name }}@v{{ run.testset.version }}
 (<code>{{ run.testset.checksum[:12] }}</code>) &middot; seed {{ run.seed }} &middot; target <code>{{ run.target }}</code></div>
-<div class="mut">latency p50 {{ '%.1f'|format(run.latency.p50_ms) }} ms &middot; p95 {{ '%.1f'|format(run.latency.p95_ms) }} ms (n={{ run.latency.n }})
+<div class="mut">latency p50 {{ '%.1f ms'|format(run.latency.p50_ms) if run.latency.p50_ms is not none else 'n/a' }} &middot; p95 {{ '%.1f ms'|format(run.latency.p95_ms) if run.latency.p95_ms is not none else 'n/a' }} (n={{ run.latency.n }})
 &middot; verdict digest <code>{{ run.verdict_digest[:12] }}</code></div></div>
 
+{% set errs = run.results|selectattr('response.error')|list %}{% if errs %}<div class="card"><b class="fail">{{ errs|length }} of {{ run.results|length }} target calls failed.</b>
+First: <code>{{ errs[0].case_id }}: {{ errs[0].response.error }}</code>{% if errs|length == run.results|length %}<br>Every call failed, so this result says nothing about quality.{% endif %}</div>{% endif %}
 <h3>Thresholds</h3>
 <table><tr><th>Check</th><th>Metric</th><th>Result</th><th>Why</th></tr>
 {% for o in run.decision.outcomes %}<tr><td>{{ o.check }}</td><td>{{ o.metric }}</td>
