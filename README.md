@@ -24,6 +24,41 @@ Two live RAG runs gave the same `verdict_digest` (reproducible).
 
 Results are reproducible local demonstrations with seed 7. Target, dataset, environment and sample size matter; these are not general production-performance claims. Chat targets are local deterministic fixtures, so their sub-millisecond latency is not representative of a real LLM API.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph APPS["apps/ - one connector + checks per application"]
+        direction TB
+        DEMO["demo_qa"]
+        RAG["rag: Cohere + Groq"]
+        CHAT["chat: OpenAI-compatible endpoint"]
+        ML["ml: scikit-learn models"]
+    end
+    subgraph CORE["evalcore/ - shared, application-agnostic"]
+        TS["Frozen test set<br/>SHA-256 + review gate"] --> RUN["Runner<br/>seeded, errors caught"]
+        RUN --> VER["Verdicts<br/>pass / fail / n-a / error"]
+        VER --> AGG["Aggregate<br/>rates, p50/p95, bootstrap CIs"]
+        AGG --> CERT["Certify against<br/>thresholds JSON"]
+        CERT --> CLI["CLI exit code 0 / 1"]
+        CERT --> UI["Report UI + API"]
+        RUN --> DB[("SQLite store")]
+    end
+    APPS -->|"invoke(case) + checks"| RUN
+```
+
+The runner, verdicts, statistics, certification and report contain no application-specific code. The only places that mention applications are the plugin registry import and the demo seeding. A new application is a connector, its checks and a `register()` call.
+
+## Review in two minutes
+
+1. Open the live report, then pick any NOT CERTIFIED run (for example chat with the weak bot).
+2. Open a failing case: it shows the transcript, the failing check, the reason and the evidence pointer.
+3. Compare with the CERTIFIED run of the same application: same frozen test set (same checksum), different target.
+
+## Deploy (Render) and the recorded runs
+
+Start command: `uvicorn evalcore.api:app --host 0.0.0.0 --port $PORT`. Render's free instance has 0.1 CPU and sleeps when idle, so re-running every evaluation at boot took minutes and could leave the dashboard empty. The server therefore restores `deploy/seed.db`, a snapshot of runs recorded locally with `python scripts/build_seed_db.py` (seed 7), in about a second. Each run page still shows its target config, test-set checksum and verdict digest. New runs can be created on the live site through the API. To refresh the snapshot, run the script and commit `deploy/seed.db`. Live demo guide: [docs/DEMO.md](docs/DEMO.md).
+
 ## Honesty rules (enforced in code, tested)
 
 - Frozen test sets with SHA-256 checksum; an edit creates a new version.
@@ -73,3 +108,4 @@ The `.ps1` demo scripts below are for Windows PowerShell. On other systems, run 
 - ML fairness measurements are descriptive checks, not legal determinations. Small groups can make checks not applicable. `personal_status` (which encodes sex and marital status) is excluded from model features and used only to derive a declared evaluation attribute.
 - PSI is a univariate feature-distribution screen; it does not establish model performance degradation or detect every kind of drift.
 - On the deployment, the Render free plan may reset its local database on restart; demo runs are re-seeded at startup. Do not treat this as durable production storage.
+- The live site's runs are restored from `deploy/seed.db`, a snapshot recorded locally (the rag rows are present only if the snapshot was built with live Cohere and Groq keys). They are recordings, not computed on the server at boot.

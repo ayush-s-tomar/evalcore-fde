@@ -3,6 +3,7 @@
 
 ## Tools used
 - Claude (chat): planning, core design, first drafts of `evalcore/`, application connectors and tests. The repository owner reviewed the changes and ran the local test suite and demonstration scripts.
+- Manus (agent): restyled the HTML report templates in `evalcore/templates/` (dashboard look only; no Python logic changed). I reviewed the diff and ran the full test suite before pushing.
 - AI-generated code was treated as a draft: commands, outputs, edge cases and published results were checked locally before being described as complete.
 
 ## The 5-10 prompts that mattered most
@@ -31,3 +32,10 @@
 - Honest limits: the chat reference bots are offline, so their latency (about 1 ms) says nothing about a real model. The RAG corpus is small and synthetic, so MRR is 1.0. The good RAG target passes no_over_refusal at exactly 0.90 against a 0.90 bar.
 - ML evaluation review: the original metric path could report a non-finite value such as one-class AUC as a passing measurement. Undefined AUC is now explicitly not applicable, non-finite values are blocked from certification, and AUC bootstrap samples preserve the observed class counts. Regression tests cover these edge cases.
 - Final local verification after these fixes: `pytest -q` -> 70 passed. This is a local test result, not a claim that an external production deployment was exercised.
+
+## 2 Dec 2026 (afternoon): the live site opened empty
+
+- Found by looking at the deployed site, not by the tests: the Render dashboard showed "No evaluation runs yet". The tests run with boot seeding switched off, so they could not see this.
+- Cause: boot seeding re-ran about 9 evaluations, each in its own Python process (scikit-learn imported again for the ML ones). That took more than 40 seconds on my laptop, so on Render's free 0.1 CPU it takes minutes, and it repeats after every idle sleep. The AI-suggested design never considered the free-tier CPU limit.
+- Fix: a committed snapshot of recorded runs (`deploy/seed.db`, built by `scripts/build_seed_db.py`) restored into an empty store at boot (about 1.7 seconds locally). The slow background seeding stays only as a fallback. Tests cover restore, no-overwrite and missing-snapshot cases.
+- Also learned: the claim "the core never changes" needed to be stated precisely. The runner, verdict, stats, certification and report code are application-agnostic; the only application references are the plugin import and the demo seeding.

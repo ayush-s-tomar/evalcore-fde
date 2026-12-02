@@ -1,9 +1,12 @@
 services:
   - type: web
-    name: evalcore
+    name: evalcore-fde
     runtime: python
-    buildCommand: pip install -r requirements.txt && python -m evalcore.cli seed-demo
-    startCommand: python -m evalcore.cli seed-demo; python -m evalcore.cli run --app demo_qa --testset demo_qa --seed 7; python -m evalcore.cli run --app demo_qa --testset demo_qa --target broken=true --seed 7; uvicorn evalcore.api:app --host 0.0.0.0 --port $PORT
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn evalcore.api:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: EVAL_DB
         value: data/evalcore.db
+      - key: PYTHON_VERSION
+        value: 3.12.3
