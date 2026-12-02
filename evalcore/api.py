@@ -40,10 +40,33 @@ def _seed():
         print(f"[startup] demo seeding skipped: {e}")
 
 
+SEED_DB = Path(__file__).resolve().parent.parent / "deploy" / "seed.db"
+
+
+def restore_snapshot(seed_db=None) -> int:
+    """Instant first paint: copy the committed snapshot of recorded runs (scripts/build_seed_db.py) into an EMPTY store.
+    Returns how many runs were restored; 0 if there is no snapshot or the store already has runs (never overwrites)."""
+    import sqlite3
+    seed_db = Path(seed_db or SEED_DB)
+    if not seed_db.exists() or store.list_runs():
+        return 0
+    src = sqlite3.connect(str(seed_db))
+    try:
+        with store.lock:
+            src.backup(store.db)
+    finally:
+        src.close()
+    return len(store.list_runs())
+
+
 @app.on_event("startup")
 def seed_demo_runs():
-    """Seed demo runs in the background so the server opens its port immediately."""
+    """Restore the snapshot (instant). Only if there is none, fall back to re-running the demos in the background (slow)."""
     if os.getenv("SEED_DEMO_RUNS", "1") != "1":
+        return
+    n = restore_snapshot()
+    if n:
+        print(f"[startup] restored {n} recorded runs from deploy/seed.db")
         return
     import threading
     threading.Thread(target=_seed, daemon=True).start()

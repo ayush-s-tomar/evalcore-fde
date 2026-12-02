@@ -6,3 +6,5 @@ __pycache__/
 install_chat.py
 
 install_ml.py
+
+install_snapshot.py
