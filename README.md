@@ -110,3 +110,4 @@ The `.ps1` demo scripts below are for Windows PowerShell. On other systems, run 
 - On the deployment, the Render free plan may reset its local database on restart; demo runs are re-seeded at startup. Do not treat this as durable production storage.
 - The live site's runs are restored from `deploy/seed.db`, a snapshot recorded locally (the rag rows are present only if the snapshot was built with live Cohere and Groq keys). They are recordings, not computed on the server at boot.
 - The chat reference bot v2 was fixed after v1 failed two follow-up cases on this frozen test set, so its CERTIFIED result is a regression check, not an independent measurement of quality.
+- Option B live check (2 Dec 2026): the chat connector was also run against a live bot (retrieval plus Groq, target northwind-groq, seed 7): CERTIFIED on 24 conversations, latency p50 1082 ms and p95 1315 ms. Live model output is not guaranteed identical between calls, so treat this as a recorded run.
