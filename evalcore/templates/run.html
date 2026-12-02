@@ -1,34 +1,62 @@
-{% extends "base.html" %}{% block title %}Run {{ run.run_id }}{% endblock %}{% block body %}
-<div class="card">
-<div class="big {{ 'pass' if run.decision.certified else 'fail' }}">{{ 'CERTIFIED' if run.decision.certified else 'NOT CERTIFIED' }}
-<span class="mut" style="font-size:14px">exit code {{ run.decision.exit_code }}</span></div>
-<div class="mut">app <b>{{ run.app }}</b> &middot; test set {{ run.testset.name }}@v{{ run.testset.version }}
-(<code>{{ run.testset.checksum[:12] }}</code>) &middot; seed {{ run.seed }} &middot; target <code>{{ run.target }}</code></div>
-<div class="mut">latency p50 {{ '%.1f ms'|format(run.latency.p50_ms) if run.latency.p50_ms is not none else 'n/a' }} &middot; p95 {{ '%.1f ms'|format(run.latency.p95_ms) if run.latency.p95_ms is not none else 'n/a' }} (n={{ run.latency.n }})
-&middot; verdict digest <code>{{ run.verdict_digest[:12] }}</code></div></div>
+{% extends "base.html" %}
+{% block title %}Run {{ run.run_id[:12] }} · EvalCore{% endblock %}
+{% block body %}
+<a class="back-link" href="/">← Back to overview</a>
+{% set errs = run.results|selectattr('response.error')|list %}
+<section class="detail-hero">
+  <div>
+    <p class="eyebrow">Evaluation report · {{ run.run_id[:12] }}</p>
+    <h1 class="detail-title">{{ run.app }} evaluation</h1>
+    <div class="detail-meta">
+      <span>Test set <b>{{ run.testset.name }}@v{{ run.testset.version }}</b></span>
+      <span>Seed <b>{{ run.seed }}</b></span>
+      <span>Cases <b>{{ run.results|length }}</b></span>
+      <span>Exit code <b>{{ run.decision.exit_code }}</b></span>
+    </div>
+    <div class="detail-digest">Target <code>{{ run.target }}</code> · content checksum <code>{{ run.testset.checksum[:12] }}</code> · verdict digest <code>{{ run.verdict_digest[:12] }}</code></div>
+  </div>
+  <span class="status-pill {{ 'pass' if run.decision.certified else 'fail' }}" style="font-size:12px;padding:8px 12px">{{ 'CERTIFIED' if run.decision.certified else 'NOT CERTIFIED' }}</span>
+</section>
 
-{% set errs = run.results|selectattr('response.error')|list %}{% if errs %}<div class="card"><b class="fail">{{ errs|length }} of {{ run.results|length }} target calls failed.</b>
-First: <code>{{ errs[0].case_id }}: {{ errs[0].response.error }}</code>{% if errs|length == run.results|length %}<br>Every call failed, so this result says nothing about quality.{% endif %}</div>{% endif %}
-<h3>Thresholds</h3>
-<table><tr><th>Check</th><th>Metric</th><th>Result</th><th>Why</th></tr>
-{% for o in run.decision.outcomes %}<tr><td>{{ o.check }}</td><td>{{ o.metric }}</td>
-<td class="{{ o.status }}">{{ o.status|replace('_',' ') }}</td><td>{{ o.reason }}{% if o.blocks_certification %} <b>(blocks certification)</b>{% endif %}</td></tr>{% endfor %}</table>
+{% set blocking = run.decision.outcomes|selectattr('blocks_certification')|list %}
+<section class="metric-grid" aria-label="Run summary">
+  <article class="metric-card"><div class="metric-label">Certification decision</div><div class="metric-value {{ 'pass' if run.decision.certified else 'fail' }}">{{ 'All gates passed' if run.decision.certified else blocking|length ~ ' blocking check(s)' }}</div></article>
+  <article class="metric-card"><div class="metric-label">p95 latency</div><div class="metric-value">{{ '%.1f ms'|format(run.latency.p95_ms) if run.latency.p95_ms is not none else 'n/a' }}</div></article>
+  <article class="metric-card"><div class="metric-label">Target calls with errors</div><div class="metric-value {% if errs %}fail{% endif %}">{{ errs|length }} <span class="muted" style="font-size:12px;font-weight:500">of {{ run.results|length }}</span></div></article>
+</section>
 
-<h3>Failing cases (click for evidence)</h3>
-<table><tr><th>Case</th><th>Check</th><th>Status</th><th>Cause</th></tr>
-{% for f in failing %}<tr><td><a href="/runs/{{ run.run_id }}/cases/{{ f.case_id }}">{{ f.case_id }}</a></td><td>{{ f.check }}</td>
-<td class="{{ f.status }}">{{ f.status }}</td><td>{{ f.reason }}</td></tr>
-{% else %}<tr><td colspan="4" class="mut">No failing cases.</td></tr>{% endfor %}</table>
+{% if errs %}
+<div class="card"><b class="fail">{{ errs|length }} of {{ run.results|length }} target calls failed.</b><br><span class="muted">First error:</span> <code>{{ errs[0].case_id }}: {{ errs[0].response.error }}</code>{% if errs|length == run.results|length %}<br><span class="muted">Every call failed, so this result says nothing about model quality.</span>{% endif %}</div>
+{% endif %}
 
-<h3>Run-level metrics <span class="mut" style="font-size:13px">(measured values; pass/fail comes from the thresholds above)</span></h3>
-<table><tr><th>Check</th><th>Status</th><th>Value</th><th>95% CI</th><th>Reason</th></tr>
-{% for v in run.run_verdicts %}<tr><td>{{ v.check }}</td>{% if v.status == 'pass' and v.value is not none %}<td class="mut">measured</td>{% else %}<td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>{% endif %}
-<td>{{ '%.3f'|format(v.value) if v.value is not none else 'n/a' }}</td>
-<td>{% if v.ci %}[{{ '%.3f'|format(v.ci[0]) }}, {{ '%.3f'|format(v.ci[1]) }}]{% else %}n/a{% endif %}</td><td>{{ v.reason }}</td></tr>
-{% else %}<tr><td colspan="5" class="mut">None.</td></tr>{% endfor %}</table>
+<section class="table-section">
+  <h2>Certification gates</h2><p class="section-note">Each blocking check is compared with its configured threshold. A failing gate prevents certification.</p>
+  <div class="panel table-wrap"><table><thead><tr><th>Check</th><th>Metric</th><th>Outcome</th><th>Decision rationale</th></tr></thead><tbody>
+  {% for o in run.decision.outcomes %}<tr><td><strong>{{ o.check }}</strong></td><td><code>{{ o.metric }}</code></td><td><span class="status-pill {{ 'pass' if o.status == 'pass' else ('na' if o.status == 'not_applicable' else 'fail') }}">{{ o.status|replace('_',' ') }}</span></td><td>{{ o.reason }}{% if o.blocks_certification %} <b class="fail">· blocks certification</b>{% endif %}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 
-<h3>Per-check summary</h3>
-<table><tr><th>Check</th><th>Pass</th><th>Fail</th><th>Error</th><th>N/A</th><th>Pass rate (n/a excluded)</th></tr>
-{% for name, s in run.summary.items() if s.kind == 'case' %}<tr><td>{{ name }}</td><td>{{ s.pass }}</td><td>{{ s.fail }}</td><td>{{ s.error }}</td><td>{{ s.not_applicable }}</td>
-<td>{{ '%.0f%%'|format(s.pass_rate*100) if s.pass_rate is not none else 'n/a' }}</td></tr>{% endfor %}</table>
+<section class="table-section">
+  <h2>Cases that need attention</h2><p class="section-note">Select a case to inspect the input, expected behavior, target response, and evidence.</p>
+  <div class="panel table-wrap"><table><thead><tr><th>Case</th><th>Check</th><th>Status</th><th>What happened</th></tr></thead><tbody>
+  {% for f in failing %}<tr><td><a class="run-link" href="/runs/{{ run.run_id }}/cases/{{ f.case_id }}">{{ f.case_id }} ↗</a></td><td>{{ f.check }}</td><td><span class="status-pill fail">{{ f.status }}</span></td><td>{{ f.reason }}</td></tr>
+  {% else %}<tr><td colspan="4"><div class="empty-state">No failing cases. All case-level checks passed or were not applicable.</div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="table-section">
+  <h2>Run-level measurements</h2><p class="section-note">Measured values and confidence intervals. Thresholds above determine the certification verdict.</p>
+  <div class="panel table-wrap"><table><thead><tr><th>Measurement</th><th>State</th><th>Value</th><th>95% confidence interval</th><th>Context</th></tr></thead><tbody>
+  {% for v in run.run_verdicts %}<tr><td><strong>{{ v.check }}</strong></td>{% if v.status == 'pass' and v.value is not none %}<td class="measured">measured</td>{% else %}<td><span class="status-pill {{ 'na' if v.status == 'not_applicable' else 'fail' }}">{{ v.status|replace('_',' ') }}</span></td>{% endif %}
+  <td>{{ '%.3f'|format(v.value) if v.value is not none else 'n/a' }}</td><td>{% if v.ci %}[{{ '%.3f'|format(v.ci[0]) }}, {{ '%.3f'|format(v.ci[1]) }}]{% else %}n/a{% endif %}</td><td>{{ v.reason }}</td></tr>
+  {% else %}<tr><td colspan="5"><div class="empty-state">No run-level measurements.</div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
+
+<section class="table-section">
+  <h2>Per-check case summary</h2><p class="section-note">Not-applicable cases are excluded from pass-rate calculations.</p>
+  <div class="panel table-wrap"><table><thead><tr><th>Check</th><th>Pass</th><th>Fail</th><th>Error</th><th>N/A</th><th>Pass rate</th></tr></thead><tbody>
+  {% for name, s in run.summary.items() if s.kind == 'case' %}<tr><td><strong>{{ name }}</strong></td><td class="pass">{{ s.pass }}</td><td class="{{ 'fail' if s.fail else 'muted' }}">{{ s.fail }}</td><td class="{{ 'fail' if s.error else 'muted' }}">{{ s.error }}</td><td class="muted">{{ s.not_applicable }}</td><td>{{ '%.0f%%'|format(s.pass_rate*100) if s.pass_rate is not none else 'n/a' }}</td></tr>{% else %}<tr><td colspan="6"><div class="empty-state">No case-level checks were recorded.</div></td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 {% endblock %}

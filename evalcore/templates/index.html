@@ -1,12 +1,88 @@
-{% extends "base.html" %}{% block body %}
-<h2>Runs</h2>
-<table><tr><th>Run</th><th>App</th><th>When</th><th>Verdict</th></tr>
+{% extends "base.html" %}
+{% block title %}EvalCore · Evaluation overview{% endblock %}
+{% block body %}
+{% set stats = namespace(total=0, certified=0) %}
 {% for id, created, app, certified in runs %}
-<tr><td><a href="/runs/{{ id }}">{{ id }}</a></td><td>{{ app }}</td><td>{{ created }}</td>
-<td class="{{ 'pass' if certified else 'fail' }}">{{ 'CERTIFIED' if certified else 'NOT CERTIFIED' }}</td></tr>
-{% else %}<tr><td colspan="4" class="mut">No runs yet.</td></tr>{% endfor %}</table>
-<h2>Test sets</h2>
-<table><tr><th>Name</th><th>Version</th><th>Status</th><th>Checksum</th></tr>
-{% for name, version, status, checksum in testsets %}
-<tr><td>{{ name }}</td><td>v{{ version }}</td><td>{{ status }}</td><td><code>{{ (checksum or '')[:16] }}</code></td></tr>
-{% endfor %}</table>{% endblock %}
+  {% set stats.total = stats.total + 1 %}
+  {% if certified %}{% set stats.certified = stats.certified + 1 %}{% endif %}
+{% endfor %}
+{% set certification_rate = (stats.certified / stats.total * 100)|round|int if stats.total else 0 %}
+<section class="hero">
+  <div class="hero-content">
+    <p class="eyebrow">Evaluation overview</p>
+    <h1>Evidence before deployment.</h1>
+    <p class="hero-copy">Run frozen test sets against AI and ML targets. See what passed, what failed, and exactly why a system did—or did not—earn certification.</p>
+    <div class="hero-actions">
+      <a class="button-primary" href="#recent-runs">Explore recent runs <span aria-hidden="true">↓</span></a>
+      <a class="button-secondary" href="/docs">Open API documentation <span aria-hidden="true">↗</span></a>
+    </div>
+  </div>
+</section>
+
+<section class="stats-grid" aria-label="Evaluation summary">
+  <article class="stat-card"><div class="stat-label">Recent runs</div><div class="stat-value">{{ stats.total }}</div><div class="stat-note">Latest 50 evaluations</div></article>
+  <article class="stat-card"><div class="stat-label">Certified</div><div class="stat-value pass">{{ stats.certified }}</div><div class="stat-note">Met every blocking threshold</div></article>
+  <article class="stat-card"><div class="stat-label">Not certified</div><div class="stat-value {% if stats.total - stats.certified %}fail{% endif %}">{{ stats.total - stats.certified }}</div><div class="stat-note">At least one blocking check failed</div></article>
+  <article class="stat-card"><div class="stat-label">Certification rate</div><div class="stat-value">{{ certification_rate }}<span style="font-size:15px;color:var(--muted)">%</span></div><div class="stat-note">Across recent runs</div></article>
+</section>
+
+<section class="section" id="recent-runs">
+  <div class="section-heading">
+    <div><h2>Recent evaluation runs</h2><p>Open any run to inspect thresholds, metrics, and case-level evidence.</p></div>
+    <span class="count-pill">{{ stats.total }} runs</span>
+  </div>
+  <div class="panel">
+    <div class="panel-head">
+      <strong>Run history</strong>
+      <label><span class="muted" style="font-size:11px;margin-right:8px">Filter</span><input id="run-filter" type="search" placeholder="Search app or run ID" aria-label="Search runs" style="max-width:220px;border:1px solid var(--line-strong);border-radius:9px;background:var(--surface-soft);color:var(--fg);padding:8px 10px;font:inherit;font-size:12px"></label>
+    </div>
+    <div class="table-wrap">
+      <table id="runs-table">
+        <thead><tr><th>Run ID</th><th>Application</th><th>Completed</th><th>Verdict</th><th></th></tr></thead>
+        <tbody>
+        {% for id, created, app, certified in runs %}
+          <tr data-search="{{ id }} {{ app }}">
+            <td><a class="run-link" href="/runs/{{ id }}">{{ id[:12] }} <span aria-hidden="true">↗</span></a></td>
+            <td><span class="app-tag">{{ app }}</span></td>
+            <td class="muted"><time>{{ created }}</time></td>
+            <td><span class="status-pill {{ 'pass' if certified else 'fail' }}">{{ 'CERTIFIED' if certified else 'NOT CERTIFIED' }}</span></td>
+            <td><a href="/runs/{{ id }}" aria-label="View run {{ id }}">View details →</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5"><div class="empty-state">No evaluation runs yet. Start a run from the API or command line to see a report here.</div></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="callout"><span class="callout-mark">i</span><span><b>How to read the verdict:</b> Certified means every blocking threshold passed. Not certified is an informative evaluation outcome—not a server error—and the run detail shows the checks that drove the decision.</span></div>
+</section>
+
+<section class="section" id="test-sets">
+  <div class="section-heading"><div><h2>Published test sets</h2><p>Versioned evaluation inputs, frozen with a content checksum.</p></div><span class="count-pill">{{ testsets|length }} sets</span></div>
+  <div class="panel">
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Test set</th><th>Version</th><th>Status</th><th>SHA-256 fingerprint</th></tr></thead>
+        <tbody>
+        {% for name, version, status, checksum in testsets %}
+          <tr><td><strong>{{ name }}</strong></td><td><span class="app-tag">v{{ version }}</span></td><td><span class="status-pill {{ 'pass' if status == 'published' else 'na' }}">{{ status }}</span></td><td><code class="checksum">{{ (checksum or '')[:16] }}…</code></td></tr>
+        {% else %}<tr><td colspan="4"><div class="empty-state">No test sets have been created.</div></td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+<script>
+  (() => {
+    const input = document.getElementById('run-filter');
+    if (!input) return;
+    input.addEventListener('input', () => {
+      const query = input.value.trim().toLowerCase();
+      document.querySelectorAll('#runs-table tbody tr[data-search]').forEach(row => {
+        row.hidden = !row.dataset.search.toLowerCase().includes(query);
+      });
+    });
+  })();
+</script>
+{% endblock %}
