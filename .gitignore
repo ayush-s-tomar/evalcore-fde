@@ -2,3 +2,5 @@ data/
 __pycache__/
 .pytest_cache/
 .env
+
+install_chat.py

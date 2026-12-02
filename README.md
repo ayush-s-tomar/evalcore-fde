@@ -29,27 +29,30 @@ Two live RAG runs gave the same `verdict_digest` (reproducible).
 - Report: failing case and its cause in two clicks.
 
 ## Layout
-evalcore/ CORE: testset, runner, verdicts, certify, stats, store, api, report
-apps/ demo_qa, rag, chat (connector + checks each)
-tests/ 49 tests
-thresholds/ per-check thresholds (JSON)
-scripts/ run_rag.ps1, run_chat.ps1
+
+    evalcore/    CORE: testset, runner, verdicts, certify, stats, store, api, report
+    apps/        demo_qa, rag, chat (connector + checks each)
+    tests/       49 tests
+    thresholds/  per-check thresholds (JSON)
+    scripts/     run_rag.ps1, run_chat.ps1
 
 ## Run locally
-pip install -r requirements.txt
-python -m evalcore.cli seed-demo
-python -m evalcore.cli run --app demo_qa --testset demo_qa --seed 7
-python -m apps.rag.preflight # needs COHERE_API_KEY and GROQ_API_KEY in .env
-python -m apps.rag.seed --review # human sign-off, then:
-.\scripts\run_rag.ps1
-python -m apps.chat.seed --review
-.\scripts\run_chat.ps1
-uvicorn evalcore.api:app --port 8000
-pytest -q
+
+    pip install -r requirements.txt
+    python -m evalcore.cli seed-demo
+    python -m evalcore.cli run --app demo_qa --testset demo_qa --seed 7
+    python -m apps.rag.preflight          # needs COHERE_API_KEY and GROQ_API_KEY in .env
+    python -m apps.rag.seed --review      # human sign-off, then:
+    .\scripts\run_rag.ps1
+    python -m apps.chat.seed --review
+    .\scripts\run_chat.ps1
+    uvicorn evalcore.api:app --port 8000
+    pytest -q
 ## Known limits
 
 - The chat reference bots are offline; the live Groq variant is optional.
 - The RAG corpus is small and synthetic, so MRR is 1.0 with a [1, 1] interval.
 - The Render free plan resets its database on restart; demo runs are re-seeded at boot.
 - Option C (ML) is not built.
+
 
