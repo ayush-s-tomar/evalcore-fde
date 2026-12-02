@@ -26,7 +26,7 @@ def summarize(run: dict) -> dict:
             "kind": "case", "pass": s["pass"], "fail": s["fail"], "error": s["error"],
             "not_applicable": s["not_applicable"], "applicable": applicable,
             "pass_rate": (s["pass"] / applicable) if applicable else None,  # None, never 0
-            "mean_value": fmean(s["values"]) if s["values"] else None,
+            "mean_value": (sum(s["values"]) / (len(s["values"]) + s["error"])) if (s["values"] or s["error"]) else None,  # errors count as 0 = fail
         }
     for v in run["run_verdicts"]:
         out[v["check"]] = {
