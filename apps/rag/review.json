@@ -1,0 +1,4 @@
+{
+  "reviewer": null,
+  "how_to": "Run `python -m apps.rag.seed --print`, read EVERY question, its gold documents and reference answer, fix mistakes in data.py, then set reviewer to your name. The questions were drafted by an AI, so they start unreviewed and the core refuses to publish them until a person signs off."
+}

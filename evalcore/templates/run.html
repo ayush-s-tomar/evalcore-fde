@@ -18,9 +18,9 @@
 <td class="{{ f.status }}">{{ f.status }}</td><td>{{ f.reason }}</td></tr>
 {% else %}<tr><td colspan="4" class="mut">No failing cases.</td></tr>{% endfor %}</table>
 
-<h3>Run-level checks</h3>
+<h3>Run-level metrics <span class="mut" style="font-size:13px">(measured values; pass/fail comes from the thresholds above)</span></h3>
 <table><tr><th>Check</th><th>Status</th><th>Value</th><th>95% CI</th><th>Reason</th></tr>
-{% for v in run.run_verdicts %}<tr><td>{{ v.check }}</td><td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>
+{% for v in run.run_verdicts %}<tr><td>{{ v.check }}</td>{% if v.status == 'pass' and v.value is not none %}<td class="mut">measured</td>{% else %}<td class="{{ v.status }}">{{ v.status|replace('_',' ') }}</td>{% endif %}
 <td>{{ '%.3f'|format(v.value) if v.value is not none else 'n/a' }}</td>
 <td>{% if v.ci %}[{{ '%.3f'|format(v.ci[0]) }}, {{ '%.3f'|format(v.ci[1]) }}]{% else %}n/a{% endif %}</td><td>{{ v.reason }}</td></tr>
 {% else %}<tr><td colspan="5" class="mut">None.</td></tr>{% endfor %}</table>
