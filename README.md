@@ -46,10 +46,10 @@ python -m apps.chat.seed --review
 .\scripts\run_chat.ps1
 uvicorn evalcore.api:app --port 8000
 pytest -q
-
 ## Known limits
 
 - The chat reference bots are offline; the live Groq variant is optional.
 - The RAG corpus is small and synthetic, so MRR is 1.0 with a [1, 1] interval.
 - The Render free plan resets its database on restart; demo runs are re-seeded at boot.
 - Option C (ML) is not built.
+
