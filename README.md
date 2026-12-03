@@ -47,7 +47,7 @@ flowchart LR
     APPS -->|"invoke(case) + checks"| RUN
 ```
 
-The runner, verdicts, statistics, certification and report contain no application-specific code. The only places that mention applications are the plugin registry import and the demo seeding. A new application is a connector, its checks and a `register()` call.
+The runner, verdicts, statistics, certification and report contain no application-specific code. The only places that mention applications are the plugin registry import, the demo seeding and the optional /ml prediction-endpoint mount in evalcore/api.py. A new application is a connector, its checks and a `register()` call.
 
 ## Review in two minutes
 
@@ -111,6 +111,7 @@ The `.ps1` demo scripts below are for Windows PowerShell. On other systems, run 
 - The live site's runs are restored from `deploy/seed.db`, a snapshot recorded locally (the rag rows are present only if the snapshot was built with live Cohere and Groq keys). They are recordings, not computed on the server at boot.
 - The chat reference bot v2 was fixed after v1 failed two follow-up cases on this frozen test set, so its CERTIFIED result is a regression check, not an independent measurement of quality.
 - Option B live check (2 Dec 2026): the chat connector was also run against a live bot (retrieval plus Groq, target northwind-groq, seed 7): CERTIFIED on 24 conversations, latency p50 1082 ms and p95 1315 ms. Live model output is not guaranteed identical between calls, so treat this as a recorded run.
+- Time to first token (listed for the chat option in the brief) is not measured yet. The core can carry and report it (p50/p95), but the chat connector does not stream: the offline fixtures do not stream and the live Groq variant is called without streaming. It is therefore reported as not measured, never as 0.
 
 ## Documentation
 - Technical documentation, architecture and flow diagrams, design decisions, what was cut: docs/TECHNICAL.md

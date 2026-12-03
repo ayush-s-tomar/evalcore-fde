@@ -96,6 +96,7 @@ The boundary: nothing in `evalcore/` knows about RAG, chat or ML. An application
 - An LLM judge for answer quality: avoided on purpose (see the reflection).
 - Chunk-level gold labels, a larger corpus, multiple sensitive attributes and intersectional fairness.
 - Automated CI that fails a pipeline on a not-certified exit code (the exit code is ready for it).
+- Time to first token for the chat option: the core can carry and report it, but the chat connector does not stream yet, so it is not measured.
 
 ## 8. Known weaknesses
 See "Known limits" in the README. In short: the corpus and chat fixtures are small and synthetic; the ML drift test uses injected drift on the same held-out rows; the chat v2 reference bot was fixed after v1 failed on this frozen set, so its certification is a regression check.
