@@ -117,6 +117,10 @@ def test_two_runs_give_identical_verdicts():
 def test_latency_is_percentiles_only():
     r, _ = run("northwind-ref")
     assert set(r["latency"]) == {"n", "p50_ms", "p95_ms"} and r["latency"]["n"] == len(CASES)
+    assert r["ttft"]["n"] == len(CASES) and r["ttft"]["p50_ms"] <= r["ttft"]["p95_ms"]
+    decision = evaluate(r, plugins.get("chat").default_thresholds)
+    gate = next(o for o in decision["outcomes"] if o["check"] == "ttft")
+    assert gate["metric"] == "p95_ms" and gate["max"] == 5000 and gate["status"] == "pass"
 
 
 # ---- the endpoint is really OpenAI-compatible ----------------------------------------------
@@ -131,13 +135,19 @@ def test_fastapi_route_matches_the_in_process_endpoint_and_errors_in_openai_shap
     assert bad.status_code == 404 and bad.json()["error"]["code"] == "model_not_found"
     assert c.post("/v1/chat/completions", json={"model": "northwind-ref", "messages": []}).status_code == 400
     assert {m["id"] for m in c.get("/v1/models").json()["data"]} >= {"northwind-ref", "northwind-groq"}
+    streamed = c.post("/v1/chat/completions", json={**body, "stream": True})
+    assert streamed.status_code == 200 and "text/event-stream" in streamed.headers["content-type"]
+    assert '"content":' in streamed.text and "[DONE]" in streamed.text
 
 
 def test_connector_pins_temperature_and_seed_and_records_per_turn_latency():
     seen = []
     def handler(req):
-        seen.append(json.loads(req.content))
-        return httpx.Response(200, json={"choices": [{"message": {"role": "assistant", "content": "ok"}}]})
+        body = json.loads(req.content)
+        seen.append(body)
+        assert body["stream"] is True
+        payload = "".join(f"data: {json.dumps({'choices': [{'delta': {'content': part}}]})}\n\n" for part in ("ok", " reply")) + "data: [DONE]\n\n"
+        return httpx.Response(200, text=payload, headers={"content-type": "text/event-stream"})
     conn = ChatConnector(model="m", base_url="http://x/v1", seed=11)
     conn.client = httpx.Client(transport=httpx.MockTransport(handler))
     case = Case("C07", {"category": "followup", "turns": CASES[8][2]}, {"facts": [["4 weeks"]]})
@@ -145,7 +155,9 @@ def test_connector_pins_temperature_and_seed_and_records_per_turn_latency():
     assert [s["messages"][0]["role"] for s in seen] == ["system", "system"] and len(seen) == 2
     assert all(s["temperature"] == 0 and s["seed"] == 11 and s["model"] == "m" for s in seen)
     assert len(seen[1]["messages"]) == 4  # system, user, assistant, user: the history is sent
-    assert resp.output["turns"] == 2 and resp.latency_ms is not None
+    assert resp.output["turns"] == 2 and resp.latency_ms is not None and resp.ttft_ms is not None
+    assistants = [m for m in resp.output["transcript"] if m["role"] == "assistant"]
+    assert all(m["ttft_ms"] >= 0 and m["latency_ms"] >= m["ttft_ms"] for m in assistants)
     assert conn.describe()["model"] == "m" and conn.describe()["seed"] == 11
 
 
@@ -161,6 +173,18 @@ def test_groq_backend_request_is_pinned_and_carries_retrieved_policy(monkeypatch
     assert out == "24 days" and b["temperature"] == 0 and "seed" in b and b["model"].startswith("openai/gpt-oss")
     assert "24 days of paid annual leave" in b["messages"][0]["content"] and SYSTEM_PROMPT in b["messages"][0]["content"]
     assert seen["auth"] == "Bearer SECRET-123"  # cleaned
+
+
+def test_groq_stream_uses_provider_sse_and_returns_incremental_content(monkeypatch):
+    monkeypatch.setenv("GROQ_API_KEY", "test-key")
+    seen = {}
+    def handler(req):
+        seen["body"] = json.loads(req.content)
+        payload = "".join(f"data: {json.dumps({'choices': [{'delta': {'content': part}}]})}\n\n" for part in ("first", " token")) + "data: [DONE]\n\n"
+        return httpx.Response(200, text=payload, headers={"content-type": "text/event-stream"})
+    msgs = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": "How many days of annual leave do I get?"}]
+    out = list(engine.groq_stream(msgs, httpx.Client(transport=httpx.MockTransport(handler))))
+    assert out == ["first", " token"] and seen["body"]["stream"] is True
 
 
 # ---- failures: error counts as fail, never crashes ------------------------------------------

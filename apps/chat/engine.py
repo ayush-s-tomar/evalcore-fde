@@ -72,7 +72,7 @@ def reference_reply(messages: list[dict], weak: bool, answer_chunks: int = 2) ->
 GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
 
 
-def groq_reply(messages: list[dict], client: httpx.Client | None = None) -> str:
+def _groq_request(messages: list[dict], stream: bool = False) -> tuple[str, dict]:
     key = (os.getenv("GROQ_API_KEY") or "").strip().strip("\"'").strip()
     if not key:
         raise RuntimeError("GROQ_API_KEY is not set (northwind-groq needs it)")
@@ -85,6 +85,13 @@ def groq_reply(messages: list[dict], client: httpx.Client | None = None) -> str:
     payload = {"model": model, "messages": msgs, "temperature": 0, "seed": 7, "max_completion_tokens": 700}
     if model.startswith("openai/gpt-oss"):
         payload["reasoning_effort"] = "low"
+    if stream:
+        payload["stream"] = True
+    return key, payload
+
+
+def groq_reply(messages: list[dict], client: httpx.Client | None = None) -> str:
+    key, payload = _groq_request(messages)
     client = client or httpx.Client(timeout=60)
     import time
     for attempt in range(5):
@@ -101,6 +108,42 @@ def groq_reply(messages: list[dict], client: httpx.Client | None = None) -> str:
             raise RuntimeError("Groq returned an empty reply")
         return text
     raise RuntimeError("groq chat failed")
+
+
+def groq_stream(messages: list[dict], client: httpx.Client | None = None):
+    """Yield content deltas from Groq's SSE stream; never buffer the full answer first."""
+    key, payload = _groq_request(messages, stream=True)
+    client = client or httpx.Client(timeout=60)
+    import time
+    for attempt in range(5):
+        with client.stream("POST", GROQ_URL, json=payload, headers={"Authorization": f"Bearer {key}"}) as r:
+            if r.status_code == 400 and "reasoning_effort" in payload:
+                payload.pop("reasoning_effort")
+                continue
+            if r.status_code in (429, 500, 502, 503) and attempt < 4:
+                delay = float(r.headers.get("retry-after", 2 ** attempt))
+                r.read()
+                time.sleep(min(delay, 20))
+                continue
+            if r.status_code >= 400:
+                detail = r.read().decode("utf-8", "replace")[:300]
+                raise RuntimeError(f"Groq chat HTTP {r.status_code}: {detail}")
+            for line in r.iter_lines():
+                if not line.startswith("data:"):
+                    continue
+                data = line[5:].strip()
+                if data == "[DONE]":
+                    return
+                if not data:
+                    continue
+                try:
+                    token = json.loads(data)["choices"][0]["delta"].get("content")
+                except (KeyError, IndexError, TypeError, json.JSONDecodeError):
+                    continue
+                if token:
+                    yield token
+            return
+    raise RuntimeError("Groq streaming chat failed after retries")
 
 
 # ------------------------------------------------------------------------------------ OpenAI-compatible endpoint logic
@@ -127,3 +170,17 @@ def complete(body: dict) -> dict:
     return {"id": f"chatcmpl-{digest}", "object": "chat.completion", "created": 0, "model": model,
             "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}],
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
+
+
+def stream_content(body: dict):
+    """Yield answer text as it arrives. Live Groq uses provider SSE; fixtures emit deterministic small chunks."""
+    model, messages = body.get("model"), body.get("messages") or []
+    if not messages or not any(m.get("role") == "user" for m in messages):
+        raise ValueError("messages must contain at least one user message")
+    if model == "northwind-groq":
+        yield from groq_stream(messages)
+        return
+    text = complete({**body, "stream": False})["choices"][0]["message"]["content"]
+    for piece in re.findall(r"\S+\s*|\s+", text):
+        if piece:
+            yield piece

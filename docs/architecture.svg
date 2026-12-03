@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1120" viewBox="0 0 1800 1120" role="img" aria-labelledby="title desc">
+  <title id="title">EvalCore — pluggable AI/ML evaluation architecture</title>
+  <desc id="desc">User interfaces call a FastAPI service. The shared core verifies a frozen test set, runs a selected application connector, evaluates evidence, certifies against thresholds, and stores a report in SQLite. RAG, chat and ML plugins are outside the core boundary; Groq and Cohere are optional provider paths.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#475569"/></marker>
+    <marker id="arrowTeal" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#0f766e"/></marker>
+    <style>
+      text { font-family: Inter, Arial, sans-serif; fill: #0f172a; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 16px; fill: #475569; }
+      .section { font-size: 19px; font-weight: 700; }
+      .label { font-size: 17px; font-weight: 650; }
+      .body { font-size: 14px; fill: #334155; }
+      .small { font-size: 12px; fill: #475569; }
+      .flow { font-size: 13px; font-weight: 650; fill: #334155; }
+      .corebox { fill: #eef2ff; stroke: #6366f1; stroke-width: 1.5; }
+      .pluginbox { fill: #ffffff; stroke: #14b8a6; stroke-width: 1.4; }
+      .targetbox { fill: #f8fafc; stroke: #94a3b8; stroke-width: 1.2; }
+      .line { fill: none; stroke: #475569; stroke-width: 2; marker-end: url(#arrow); }
+      .optional { fill: none; stroke: #0f766e; stroke-width: 1.8; stroke-dasharray: 7 6; marker-end: url(#arrowTeal); }
+    </style>
+  </defs>
+  <rect width="1800" height="1120" fill="#ffffff"/>
+  <text x="52" y="56" class="title">EvalCore — pluggable AI/ML evaluation architecture</text>
+  <text x="52" y="84" class="subtitle">One shared evaluation flow; application-specific connectors and checks stay outside the core boundary.</text>
+
+  <!-- User interfaces -->
+  <rect x="52" y="330" width="250" height="290" rx="18" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+  <text x="78" y="370" class="section">User interfaces</text>
+  <rect x="82" y="402" width="190" height="78" rx="12" fill="#e0e7ff" stroke="#818cf8"/>
+  <text x="177" y="433" text-anchor="middle" class="label">Frontend</text>
+  <text x="177" y="457" text-anchor="middle" class="body">FastAPI + Jinja2</text>
+  <rect x="82" y="510" width="190" height="62" rx="12" fill="#e0e7ff" stroke="#818cf8"/>
+  <text x="177" y="549" text-anchor="middle" class="label">CLI</text>
+
+  <!-- Shared core boundary -->
+  <rect x="340" y="125" width="660" height="850" rx="22" fill="#f5f7ff" stroke="#6366f1" stroke-width="2.5"/>
+  <text x="372" y="166" class="section" fill="#3730a3">Shared EvalCore — core boundary</text>
+  <rect x="410" y="205" width="300" height="72" rx="12" class="corebox"/>
+  <text x="560" y="237" text-anchor="middle" class="label">API / service entry</text>
+  <text x="560" y="259" text-anchor="middle" class="body">Same service path for API and CLI</text>
+  <rect x="410" y="320" width="300" height="80" rx="12" class="corebox"/>
+  <text x="560" y="352" text-anchor="middle" class="label">Frozen test set</text>
+  <text x="560" y="377" text-anchor="middle" class="body">Published version + SHA-256 checksum</text>
+  <rect x="410" y="445" width="300" height="68" rx="12" fill="#c7d2fe" stroke="#4f46e5" stroke-width="2"/>
+  <text x="560" y="486" text-anchor="middle" class="label">Runner</text>
+  <rect x="410" y="565" width="300" height="82" rx="12" class="corebox"/>
+  <text x="560" y="598" text-anchor="middle" class="label">Core check contract</text>
+  <text x="560" y="623" text-anchor="middle" class="body">Case + run checks; evidence pointers</text>
+  <rect x="410" y="700" width="300" height="74" rx="12" class="corebox"/>
+  <text x="560" y="731" text-anchor="middle" class="label">Verdicts + certification</text>
+  <text x="560" y="754" text-anchor="middle" class="body">Configurable thresholds</text>
+  <rect x="410" y="825" width="300" height="68" rx="12" class="corebox"/>
+  <text x="560" y="866" text-anchor="middle" class="label">Report / JSON result</text>
+
+  <!-- Data store -->
+  <path d="M 785 785 C 785 770 950 770 950 785 L 950 856 C 950 873 785 873 785 856 Z" fill="#dbeafe" stroke="#3b82f6" stroke-width="1.5"/>
+  <ellipse cx="867.5" cy="785" rx="82.5" ry="14" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+  <text x="867" y="818" text-anchor="middle" class="label">SQLite store</text>
+  <text x="867" y="841" text-anchor="middle" class="body">test sets + runs</text>
+
+  <!-- Application plugin boundary -->
+  <rect x="1040" y="125" width="710" height="850" rx="22" fill="#f0fdfa" stroke="#0f766e" stroke-width="2.5"/>
+  <text x="1072" y="166" class="section" fill="#115e59">Application plugins — outside core boundary</text>
+  <rect x="1080" y="195" width="630" height="68" rx="12" fill="#ccfbf1" stroke="#14b8a6" stroke-width="1.5"/>
+  <text x="1395" y="225" text-anchor="middle" class="label">Plugin registry</text>
+  <text x="1395" y="248" text-anchor="middle" class="body">Connector + checks + thresholds; select one track per run</text>
+
+  <!-- Track A -->
+  <rect x="1080" y="300" width="630" height="165" rx="14" class="pluginbox"/>
+  <text x="1105" y="332" class="label">A · RAG application under test</text>
+  <text x="1105" y="362" class="body">Retrieval / answer connector · 40 synthetic policy documents</text>
+  <text x="1105" y="390" class="body">Optional Cohere embeddings</text>
+  <text x="1105" y="418" class="body">Optional Groq generation (provider key required)</text>
+
+  <!-- Track B -->
+  <rect x="1080" y="490" width="630" height="165" rx="14" class="pluginbox"/>
+  <text x="1105" y="522" class="label">B · Chat application under test</text>
+  <text x="1105" y="552" class="body">OpenAI-compatible streaming endpoint or deterministic fixture</text>
+  <text x="1105" y="580" class="body">Optional live Groq model streams content deltas over SSE</text>
+  <text x="1105" y="608" class="body">Connector records TTFT separately from full response latency</text>
+
+  <!-- Track C -->
+  <rect x="1080" y="680" width="630" height="145" rx="14" class="pluginbox"/>
+  <text x="1105" y="712" class="label">C · ML application under test</text>
+  <text x="1105" y="742" class="body">ML prediction API or in-process scikit-learn connector</text>
+  <text x="1105" y="770" class="body">Public German Credit CSV; holdout + controlled drift checks</text>
+
+  <rect x="1080" y="850" width="630" height="70" rx="12" fill="#ffffff" stroke="#99f6e4" stroke-width="1.3"/>
+  <text x="1105" y="880" class="body">Optional external providers are disabled unless configured;</text>
+  <text x="1105" y="902" class="body">fixture runs do not count as live-LLM evidence.</text>
+
+  <!-- User and core flow arrows -->
+  <path d="M 272 440 H 340 V 240 H 410" class="line"/>
+  <text x="292" y="425" class="flow">request</text>
+  <path d="M 272 540 H 340 V 240 H 410" class="line"/>
+  <text x="291" y="565" class="flow">run / report</text>
+  <path d="M 560 277 V 320" class="line"/>
+  <path d="M 560 400 V 445" class="line"/>
+  <path d="M 560 513 V 565" class="line"/>
+  <text x="574" y="545" class="flow">2. responses + evidence</text>
+  <path d="M 560 647 V 700" class="line"/>
+  <text x="574" y="682" class="flow">3. check results</text>
+  <path d="M 560 774 V 825" class="line"/>
+  <text x="574" y="808" class="flow">4. certified / not certified</text>
+
+  <!-- Selected connector flow, deliberately shown as one selected track -->
+  <path d="M 710 478 H 820 V 229 H 1080" class="line"/>
+  <text x="825" y="212" class="flow">1. frozen test cases to selected connector</text>
+  <path d="M 1080 245 H 1025 V 605 H 710" class="line"/>
+  <text x="820" y="626" class="flow">2. target output returned to shared checks</text>
+
+  <!-- Persistence paths -->
+  <path d="M 710 241 H 760 V 755 H 867" class="line"/>
+  <text x="772" y="300" class="small">test-set / run lookup</text>
+  <path d="M 710 859 H 785" class="line"/>
+  <text x="720" y="887" class="small">persist report</text>
+</svg>

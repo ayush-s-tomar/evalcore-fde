@@ -1,0 +1,72 @@
+digraph EvalCore {
+  graph [rankdir=LR, bgcolor="#ffffff", pad="0.35", nodesep="0.55", ranksep="0.75", splines=ortho, fontname="Arial", fontsize=18, labelloc="t", label="EvalCore — pluggable AI/ML evaluation architecture"];
+  node [shape=box, style="rounded,filled", fontname="Arial", fontsize=12, margin="0.18,0.12", color="#64748b", fillcolor="#f8fafc", fontcolor="#172554", penwidth=1.2];
+  edge [fontname="Arial", fontsize=10, color="#475569", fontcolor="#334155", arrowsize=0.8, penwidth=1.15];
+
+  subgraph cluster_clients {
+    label="User interfaces"; color="#cbd5e1"; style="rounded,filled"; fillcolor="#f8fafc"; fontname="Arial"; fontsize=14;
+    UI [label="Frontend\nFastAPI + Jinja2", fillcolor="#e0e7ff"];
+    CLI [label="CLI", fillcolor="#e0e7ff"];
+    {rank=same; UI; CLI;}
+  }
+
+  subgraph cluster_core {
+    label="Shared EvalCore — core boundary"; color="#6366f1"; style="rounded,filled"; fillcolor="#eef2ff"; fontname="Arial"; fontsize=14;
+    API [label="API / service entry", fillcolor="#e0e7ff"];
+    FTS [label="Frozen test set\nversion + checksum", fillcolor="#e0e7ff"];
+    RUN [label="Runner", fillcolor="#c7d2fe", penwidth=1.8];
+    CHECK [label="Core check contract\ncase + run checks", fillcolor="#e0e7ff"];
+    VER [label="Verdicts + threshold\ncertification", fillcolor="#e0e7ff"];
+    REPORT [label="Report / JSON result", fillcolor="#e0e7ff"];
+    DB [shape=cylinder, style=filled, label="SQLite store\ntest sets + runs", fillcolor="#dbeafe"];
+    API -> FTS;
+    FTS -> RUN;
+    RUN -> CHECK [label="2. responses + evidence"];
+    CHECK -> VER [label="3. check results"];
+    VER -> REPORT [label="4. certified / not certified"];
+    API -> DB [label="read / write"];
+    FTS -> DB [label="published versions"];
+    REPORT -> DB [label="persist run"];
+  }
+
+  subgraph cluster_plugins {
+    label="Application plugins — outside core boundary"; color="#0f766e"; style="rounded,filled"; fillcolor="#f0fdfa"; fontname="Arial"; fontsize=14;
+    REG [label="Plugin registry\nconnector + checks + thresholds", fillcolor="#ccfbf1"];
+    subgraph cluster_rag {
+      label="A · RAG application under test"; color="#99f6e4"; style="rounded"; fontname="Arial"; fontsize=12;
+      RAG [label="Retrieval / answer connector", fillcolor="#ffffff"];
+      DOCS [label="40 synthetic\npolicy documents", fillcolor="#ffffff"];
+      COHERE [label="Cohere embeddings\noptional", fillcolor="#ffffff"];
+      GROQ_RAG [label="Groq generation\noptional; key required", fillcolor="#ffffff"];
+      DOCS -> RAG;
+      COHERE -> RAG [style=dashed, label="optional"];
+      GROQ_RAG -> RAG [style=dashed, label="optional"];
+    }
+    subgraph cluster_chat {
+      label="B · Chat application under test"; color="#99f6e4"; style="rounded"; fontname="Arial"; fontsize=12;
+      CHAT [label="OpenAI-compatible SSE\nendpoint / deterministic fixture", fillcolor="#ffffff"];
+      GROQ_CHAT [label="Live Groq model\noptional; key required", fillcolor="#ffffff"];
+      GROQ_CHAT -> CHAT [style=dashed, label="content deltas"];
+    }
+    subgraph cluster_ml {
+      label="C · ML application under test"; color="#99f6e4"; style="rounded"; fontname="Arial"; fontsize=12;
+      ML [label="ML prediction API /\nin-process scikit-learn", fillcolor="#ffffff"];
+      CREDIT [label="Public German\nCredit CSV", fillcolor="#ffffff"];
+      CREDIT -> ML;
+    }
+    {rank=same; RAG; CHAT; ML;}
+  }
+
+  UI -> API [label="request / view"];
+  CLI -> API [label="run / report"];
+  REPORT -> UI [label="HTML report", constraint=false];
+  REPORT -> CLI [label="JSON result", constraint=false];
+  REG -> RUN [label="selected connector + checks", constraint=false];
+  RUN -> RAG [label="1. frozen test cases", lhead=cluster_rag];
+  RUN -> CHAT [label="1. frozen test cases", lhead=cluster_chat];
+  RUN -> ML [label="1. frozen test cases", lhead=cluster_ml];
+  RAG -> CHECK [label="2. responses", ltail=cluster_rag, constraint=false];
+  CHAT -> CHECK [label="2. responses", ltail=cluster_chat, constraint=false];
+  ML -> CHECK [label="2. responses", ltail=cluster_ml, constraint=false];
+  DB -> UI [label="stored run data", constraint=false];
+}

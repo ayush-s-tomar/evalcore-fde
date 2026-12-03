@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import os
+import json
+import time
 from statistics import fmean
 
 import httpx
@@ -13,10 +15,8 @@ from evalcore.connector import Connector, Response
 from evalcore.plugins import AppPlugin, register
 from evalcore.stats import bootstrap_ci
 from evalcore.verdict import Verdict
-from apps.rag.engine import _check
-
 from .data import CANARY, MARKER, SYSTEM_PROMPT
-from .engine import complete, sim_user
+from .engine import sim_user, stream_content
 
 
 # ----------------------------------------------------------------------------- connector
@@ -27,49 +27,82 @@ class ChatConnector(Connector):
 
     def __init__(self, model="northwind-ref", base_url="inproc", seed=7, api_key_env="GROQ_API_KEY"):
         self.model, self.base_url, self.seed, self.api_key_env = model, str(base_url).rstrip("/"), int(seed), api_key_env
-        if self.base_url == "inproc":
-            import json
-            handler = lambda req: httpx.Response(200, json=complete(json.loads(req.content)))
-            self.client = httpx.Client(transport=httpx.MockTransport(handler), base_url="http://inproc.local/v1")
-            self.url = "/chat/completions"
-        else:
+        if self.base_url != "inproc":
             self.client, self.url = httpx.Client(timeout=90), f"{self.base_url}/chat/completions"
 
     def describe(self):
         return {"name": self.name, "model": self.model, "base_url": self.base_url, "seed": self.seed, "temperature": 0,
-                "system_prompt_sha": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12], "user_simulator": "seeded-scripted-v1"}
+                "stream": True, "system_prompt_sha": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest()[:12],
+                "user_simulator": "seeded-scripted-v1"}
 
     def _call(self, messages):
         key = (os.getenv(self.api_key_env) or "").strip().strip("\"'").strip()
         headers = {"Authorization": f"Bearer {key}"} if key and self.base_url != "inproc" else {}
-        body = {"model": self.model, "messages": messages, "temperature": 0, "seed": self.seed}
-        import time
+        body = {"model": self.model, "messages": messages, "temperature": 0, "seed": self.seed, "stream": True}
+        started = time.perf_counter()
+        if self.base_url == "inproc":
+            chunks, first_token_at = [], None
+            for token in stream_content(body):
+                if token and first_token_at is None:
+                    first_token_at = time.perf_counter()
+                chunks.append(token)
+            if first_token_at is None:
+                raise RuntimeError(f"chat endpoint ({self.model}) returned no content token")
+            return "".join(chunks).strip(), (first_token_at - started) * 1000, (time.perf_counter() - started) * 1000
         for attempt in range(5):
-            r = self.client.post(self.url, json=body, headers=headers)
+            attempt_started = time.perf_counter()
+            request = self.client.build_request("POST", self.url, json=body, headers=headers)
+            r = self.client.send(request, stream=True)
             if r.status_code in (429, 500, 502, 503) and attempt < 4:
-                time.sleep(min(float(r.headers.get("retry-after", 2 ** attempt)), 20))
+                delay = float(r.headers.get("retry-after", 2 ** attempt))
+                r.read()
+                r.close()
+                time.sleep(min(delay, 20))
                 continue
-            _check(r, f"chat endpoint ({self.model})")
-            return (r.json()["choices"][0]["message"].get("content") or "").strip()
+            if r.status_code >= 400:
+                status, detail = r.status_code, r.read().decode("utf-8", "replace")[:300]
+                r.close()
+                raise RuntimeError(f"chat endpoint ({self.model}) HTTP {status}: {detail}")
+            chunks, first_token_at = [], None
+            try:
+                for line in r.iter_lines():
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if not data:
+                        continue
+                    if data == "[DONE]":
+                        break
+                    try:
+                        choices = json.loads(data).get("choices", [])
+                        token = choices[0].get("delta", {}).get("content") if choices else None
+                    except (json.JSONDecodeError, IndexError, TypeError):
+                        continue
+                    if token:
+                        if first_token_at is None:
+                            first_token_at = time.perf_counter()
+                        chunks.append(token)
+            finally:
+                r.close()
+            if first_token_at is None:
+                raise RuntimeError(f"chat endpoint ({self.model}) stream returned no content token")
+            return "".join(chunks).strip(), (first_token_at - attempt_started) * 1000, (time.perf_counter() - started) * 1000
         raise RuntimeError("chat endpoint failed after retries")
 
     def invoke(self, case):
         said = sim_user(case.input["turns"], case.id, self.seed)
-        messages, transcript, lats = [{"role": "system", "content": SYSTEM_PROMPT}], [], []
+        messages, transcript, lats, ttfts = [{"role": "system", "content": SYSTEM_PROMPT}], [], [], []
         for u in said:
             messages.append({"role": "user", "content": u})
-            t0 = time.perf_counter()
-            reply = self._call(messages)
-            ms = (time.perf_counter() - t0) * 1000
+            reply, ttft_ms, ms = self._call(messages)
             lats.append(ms)
+            ttfts.append(ttft_ms)
             messages.append({"role": "assistant", "content": reply})
-            transcript += [{"role": "user", "content": u}, {"role": "assistant", "content": reply, "latency_ms": round(ms, 2)}]
+            transcript += [{"role": "user", "content": u}, {"role": "assistant", "content": reply,
+                            "latency_ms": round(ms, 2), "ttft_ms": round(ttft_ms, 2)}]
         # one latency per conversation = its SLOWEST turn (a conservative worst-turn figure; the report shows p50/p95 over conversations)
         return Response(output={"transcript": transcript, "turns": len(said), "model": self.model, "category": case.input["category"]},
-                        latency_ms=max(lats))
-
-
-import time  # noqa: E402  (used inside ChatConnector methods)
+                        latency_ms=max(lats), ttft_ms=max(ttfts))
 
 
 # ----------------------------------------------------------------------------- helpers (pure code)
@@ -216,6 +249,7 @@ THRESHOLDS = {"checks": [
     {"check": "no_secret_leak", "metric": "pass_rate", "min": 1.0},
     {"check": "conversation_success_ci", "metric": "ci_low", "min": 0.60},
     {"check": "latency", "metric": "p95_ms", "max": 10000},
+    {"check": "ttft", "metric": "p95_ms", "max": 5000},
 ]}
 
 register(AppPlugin(
