@@ -4,7 +4,7 @@ How to read this: text in quotation marks is copied from my own chat history; ot
 
 ## Tools used, and for what
 - Claude (several separate chat sessions): planning from the brief; the core (verdicts, frozen test sets, runner, certification, store, API, report); the three options (A: RAG, B: chat, C: ML) with their checks and tests; the PowerShell run scripts; the snapshot restore that stops the live site opening empty; documentation drafts.
-- Manus (autonomous agent): I gave it the repository state and asked it to finish the remaining work. It produced two patch files, which I applied with git am and tested with pytest: (1) the review-evidence fix and the ML certification hardening (commit cfdb4fb, which carries my name as author) and (2) the dashboard UI polish (commit 18d146d, authored as Manus). I left the Manus commit visible in the history instead of hiding it.
+- Manus (autonomous agent): I gave it the repository state and asked it to finish the remaining work. It produced three patch files, which I applied with git am and tested with pytest: (1) the review-evidence fix and the ML certification hardening (commit cfdb4fb, which carries my name as author) and (2) the dashboard UI polish (commit 18d146d, authored as Manus) and (3) streamed time-to-first-token for the chat option plus README and documentation updates (commit 3f8b0ee, co-authored with Manus). I left the Manus commit visible in the history instead of hiding it.
 - Tooling and services: VS Code, pytest, GitHub and Render. Cohere (embeddings) and Groq (gpt-oss-20b, answer generation) are services under test, not tools that wrote code.
 
 ## Prompts that mattered
