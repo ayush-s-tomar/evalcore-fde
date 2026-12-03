@@ -46,34 +46,9 @@ sequenceDiagram
 ```
 
 ## 5. Architecture: where the core ends and each option begins
-```mermaid
-flowchart LR
-    R["Reviewer browser or CLI"] --> UI["FastAPI service on Render: API and report UI"]
-    subgraph CORE["Core (application-agnostic)"]
-        TS["Frozen test sets: SHA-256, review gate"]
-        RUN["Runner"]
-        CERT["Verdicts, thresholds, certify"]
-        DB[("SQLite store, snapshot restored at boot")]
-    end
-    UI --> RUN
-    TS --> RUN
-    RUN --> CERT
-    CERT --> DB
-    DB --> UI
-    subgraph PLUG["Options: one connector plus checks each"]
-        A["rag: retrieval bot, retrieval checks"]
-        B["chat: simulated user, conversation checks"]
-        C["ml: models, metrics, fairness, drift"]
-    end
-    RUN -.-> A
-    RUN -.-> B
-    RUN -.-> C
-    A --> COH["Cohere embeddings"]
-    A --> GRQ["Groq LLM, pinned model"]
-    B --> CHATEP["OpenAI-compatible chat endpoint"]
-    C --> MLEP["/ml/predict endpoint"]
-```
-The boundary: nothing in `evalcore/` knows about RAG, chat or ML. An application is a connector, its checks, and one `register()` call.
+![EvalCore architecture](architecture.svg)
+
+Editable source: [Graphviz DOT](architecture.dot). The shared runner accepts the selected connector and checks; application-specific behavior stays on the plugin side of the boundary. The chat plugin can target a fixture or an OpenAI-compatible SSE endpoint, while Groq and Cohere are optional provider paths.
 
 ## 6. Key design decisions and trade-offs
 | Decision | Why | Trade-off |
@@ -96,7 +71,11 @@ The boundary: nothing in `evalcore/` knows about RAG, chat or ML. An application
 - An LLM judge for answer quality: avoided on purpose (see the reflection).
 - Chunk-level gold labels, a larger corpus, multiple sensitive attributes and intersectional fairness.
 - Automated CI that fails a pipeline on a not-certified exit code (the exit code is ready for it).
-- Time to first token for the chat option: the core can carry and report it, but the chat connector does not stream yet, so it is not measured.
+- Post-change live-provider validation remains incomplete: the recorded live Groq chat run described in the README predates the SSE/TTFT implementation, and a fresh Render provider call needs the owner to configure a key.
 
 ## 8. Known weaknesses
 See "Known limits" in the README. In short: the corpus and chat fixtures are small and synthetic; the ML drift test uses injected drift on the same held-out rows; the chat v2 reference bot was fixed after v1 failed on this frozen set, so its certification is a regression check.
+
+## 9. Chat latency and TTFT
+
+The chat connector sets `stream=true`; for external OpenAI-compatible targets it parses SSE and measures TTFT at the first non-empty content delta. Per-turn TTFT is stored separately from full-turn latency. Conversation-level values use the slowest turn, and run summaries report p50/p95 for both. In-process fixtures emit deterministic chunks, so their TTFT verifies the reporting path only and is not representative of a real model. Chat certification has separate p95 limits: 5,000 ms for TTFT and 10,000 ms for full response latency. The code is tested against mocked SSE streams; the previously recorded live Groq run predates these changes, so a real-provider TTFT has yet to be captured.

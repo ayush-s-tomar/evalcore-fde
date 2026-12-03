@@ -6,7 +6,7 @@
   <div>
     <p class="eyebrow">Case evidence · {{ run.app }} · {{ case.origin }}-written</p>
     <h1 class="detail-title">Case {{ case.case_id }}</h1>
-    <div class="detail-meta"><span>Run <b>{{ run.run_id[:12] }}</b></span><span>Response latency <b>{{ '%.1f'|format(case.response.latency_ms) }} ms</b></span><span>Checks <b>{{ case.verdicts|length }}</b></span></div>
+    <div class="detail-meta"><span>Run <b>{{ run.run_id[:12] }}</b></span><span>Response latency <b>{{ '%.1f'|format(case.response.latency_ms) }} ms</b></span><span>Conversation TTFT (worst turn) <b>{{ '%.1f ms'|format(case.response.ttft_ms) if case.response.ttft_ms is not none else 'n/a' }}</b></span><span>Checks <b>{{ case.verdicts|length }}</b></span></div>
   </div>
   {% set case_failed = case.verdicts|selectattr('status','in',['fail','error'])|list %}
   <span class="status-pill {{ 'fail' if case_failed else 'pass' }}">{{ 'NEEDS ATTENTION' if case_failed else 'CASE PASSED' }}</span>

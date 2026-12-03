@@ -10,3 +10,5 @@ services:
         value: data/evalcore.db
       - key: PYTHON_VERSION
         value: 3.12.3
+      - key: GROQ_API_KEY
+        sync: false

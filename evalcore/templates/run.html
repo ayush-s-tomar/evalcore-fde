@@ -22,6 +22,7 @@
 <section class="metric-grid" aria-label="Run summary">
   <article class="metric-card"><div class="metric-label">Certification decision</div><div class="metric-value {{ 'pass' if run.decision.certified else 'fail' }}">{{ 'All gates passed' if run.decision.certified else blocking|length ~ ' blocking check(s)' }}</div></article>
   <article class="metric-card"><div class="metric-label">p95 latency</div><div class="metric-value">{{ '%.1f ms'|format(run.latency.p95_ms) if run.latency.p95_ms is not none else 'n/a' }}</div></article>
+  <article class="metric-card"><div class="metric-label">p95 time to first token</div><div class="metric-value">{{ '%.1f ms'|format(run.ttft.p95_ms) if run.ttft and run.ttft.p95_ms is not none else 'n/a' }}</div><div class="metric-label">p50 {{ '%.1f ms'|format(run.ttft.p50_ms) if run.ttft and run.ttft.p50_ms is not none else 'n/a' }}</div></article>
   <article class="metric-card"><div class="metric-label">Target calls with errors</div><div class="metric-value {% if errs %}fail{% endif %}">{{ errs|length }} <span class="muted" style="font-size:12px;font-weight:500">of {{ run.results|length }}</span></div></article>
 </section>
 

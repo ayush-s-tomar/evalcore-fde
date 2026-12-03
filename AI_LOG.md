@@ -12,7 +12,7 @@ How to read this: text in quotation marks is copied from my own chat history; ot
 2. "Lets leave the remailing part for now. Lets just do to the best of capabilities we can." I decided to build all three options instead of waiting for an answer to the brief's contradiction (all 3 applications vs which option).
 3. "I want to do all things together tonight. Dont want to make things leave for tomorrow." Result: the chat and ML options, the README results table and the deployment fixes the same night.
 4. "I am using manus and hence it is showing manus agent too. Will it look bad impression? Should I remove that or what should I be doing". Result: I kept the Manus commit visible, did not rewrite history, and documented it here.
-5. "Everything perfect with the file? Help me understand what the assignment was about". Result: I checked the brief against what was built and added honest limits to the README (chat v2 was fixed after v1 failed on the frozen set; time to first token is not measured).
+5. "Everything perfect with the file? Help me understand what the assignment was about". Result: I checked the brief against what was built and added honest limits to the README (chat v2 was fixed after v1 failed on the frozen set; TTFT was not measured at that point).
 6. To Manus: "I have to complete an assignment with some progress I have made take things from here and complete it", then "Do whatever is best for my assignment".
 
 ## Places the AI was wrong, and how I caught them
@@ -38,4 +38,11 @@ How to read this: text in quotation marks is copied from my own chat history; ot
 - The chat reference bots are offline fixtures, so their latency (about 1 ms) says nothing about a real model. The live Groq chat run is a recording.
 - The RAG corpus is small and synthetic, so MRR is 1.0, and the good RAG target passes no_over_refusal at exactly 0.90 against a 0.90 bar.
 - Chat v2 was fixed after v1 failed on this frozen set, so its certification is a regression check, not an independent measurement.
-- Time to first token is not measured, because the chat connector does not stream.
+- The owner's recorded live Groq run was done before the later SSE implementation. It validates live-model evaluation but does not supply a current live TTFT measurement. Fixture TTFT is synthetic and is not evidence of real-provider speed.
+
+## 3 Dec 2026: streaming TTFT and final assignment audit
+
+- Manus AI resumed from the owner's newer `main` commit `a58bdaf`, preserving the live-run evidence, snapshot deployment, technical documentation, reflection and demo guide. It added OpenAI-compatible SSE handling in the chat connector/endpoint, TTFT timing from the first non-empty content delta, separate full-response latency, run/case report display and a distinct p95 TTFT certification gate. It also updated technical documentation, the architecture diagram and the safe Render secret setup.
+- Prompt summary: reconcile the user's progress since the previous session, integrate TTFT without overwriting newer work, test streaming/metrics, and close the documentation and submission-preparation gaps.
+- No provider key was available to this environment; no live provider call was made after the streaming change. A deployed post-change Groq run and its real TTFT remain pending Render secret configuration and a deliberate run.
+- Full local verification after integration: `pytest -q` -> 76 passed, 4 FastAPI deprecation warnings. This is a local suite result. The external health endpoint responded during this pass, but no Groq-backed request was sent from this environment.
