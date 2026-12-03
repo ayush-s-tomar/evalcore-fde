@@ -32,7 +32,7 @@ How to read this: text in quotation marks is copied from my own chat history; ot
 - I read and signed off every AI-drafted RAG question (38) and chat conversation (24) with its evidence before the core would publish them.
 - I chose to build all three options and to keep the AI-assisted history visible.
 - I ran the live Cohere and Groq checks, rebuilt the recorded-run snapshot including the live RAG runs, and created fresh runs on the deployed service to confirm it computes (ml logreg certified, chat weak not certified).
-- Verification: pytest -q gives 75 passed (last test-changing commit 6642029). This is a local result.
+- Verification: pytest -q gives 76 passed after the streamed-TTFT patch (commit 3f8b0ee). This is a local result.
 
 ## Honest limits
 - The chat reference bots are offline fixtures, so their latency (about 1 ms) says nothing about a real model. The live Groq chat run is a recording.
