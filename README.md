@@ -1,4 +1,4 @@
-﻿# EvalCore: pluggable evaluation service for AI applications
+# EvalCore: pluggable evaluation service for AI applications
 
 EvalCore runs frozen test sets against AI or ML applications, scores each case with explicit verdicts, applies configurable certification thresholds, and produces a report. A new application is added as a connector plus checks and registration; the evaluation core stays unchanged.
 
@@ -117,3 +117,61 @@ The `.ps1` demo scripts below are for Windows PowerShell. On other systems, run 
 - Research and reflection: docs/REFLECTION.md
 - AI usage log: AI_LOG.md
 - Live demo guide: docs/DEMO.md
+
+## Example inputs and outputs
+
+A test case as stored in a frozen test set (RAG, abridged):
+
+    {"id": "Q27", "input": {"question": "How much notice do I give if I resign during probation versus after probation?"},
+     "expected": {"answerable": true, "gold_docs": ["hr-probation", "hr-notice-resignation"]},
+     "origin": "llm", "reviewed": true}
+
+Start a run through the API (abridged request; the response carries run_id, certified, exit_code, verdict_digest, latency p50/p95, the per-threshold outcomes and a report link):
+
+    POST /api/runs
+    {"app": "ml", "testset": "ml_credit_holdout", "target": {"model": "logreg", "sensitive": "sex"}, "seed": 7}
+
+Example of a CERTIFIED run (exit code 0):
+
+    python -m evalcore.cli run --app ml --testset ml_credit_holdout --target model=logreg sensitive=sex --seed 7
+    latency p50=0.23ms p95=0.27ms (n=300)
+      [PASS] prediction_valid.pass_rate: pass_rate=1, required >= 1.0
+      [PASS] auc.ci_low: ci_low=0.6864, required >= 0.65
+      [PASS] accuracy.ci_low: ci_low=0.6767, required >= 0.65
+      [PASS] f1.ci_low: ci_low=0.7739, required >= 0.72
+      [PASS] ece.value: value=0.06587, required <= 0.1
+      [PASS] fairness_selection_ratio.value: value=0.8963, required >= 0.8
+      [PASS] fairness_equal_opportunity_gap.value: value=0.02667, required <= 0.15
+      [PASS] drift_psi.value: value=0.1297, required <= 0.25
+      [PASS] latency.p95_ms: p95_ms=0.2702, required <= 3000
+    CERTIFIED (exit 0)
+
+Example of a NOT CERTIFIED run (exit code 1), an unpruned decision tree on the same frozen test set:
+
+    python -m evalcore.cli run --app ml --testset ml_credit_holdout --target model=tree sensitive=sex --seed 7
+    latency p50=0.18ms p95=0.20ms (n=300)
+      [PASS] prediction_valid.pass_rate: pass_rate=1, required >= 1.0
+      [FAIL] auc.ci_low: ci_low=0.5979, required >= 0.65
+      [PASS] accuracy.ci_low: ci_low=0.6667, required >= 0.65
+      [PASS] f1.ci_low: ci_low=0.7571, required >= 0.72
+      [FAIL] ece.value: value=0.2833, required <= 0.1
+      [PASS] fairness_selection_ratio.value: value=0.9646, required >= 0.8
+      [PASS] fairness_equal_opportunity_gap.value: value=0.07667, required <= 0.15
+      [PASS] drift_psi.value: value=0.1297, required <= 0.25
+      [PASS] latency.p95_ms: p95_ms=0.2026, required <= 3000
+    NOT CERTIFIED (exit 1)
+
+## Setup and API dependencies
+
+- Python 3.12 or newer, then pip install -r requirements.txt. Tests: pytest -q (offline, no keys needed).
+- Chat reference bots and the ML option run fully offline. The ML option uses scikit-learn and numpy and a committed copy of the public German Credit CSV.
+- Only the optional live RAG and live chat runs need API keys, set in a local .env file that is git-ignored: COHERE_API_KEY (embeddings, a free trial key is enough) and GROQ_API_KEY (answer generation, model openai/gpt-oss-20b, temperature 0).
+- python -m apps.rag.preflight checks both keys before a live run, and prints their lengths and HTTP status, never the keys.
+
+## What I would add with more time
+
+- Durable storage (Postgres) and background runs, so a reviewer can start and watch a full evaluation on the live site instead of seeing recorded runs.
+- A larger corpus with chunk-level gold labels, and a real model comparison for options A and B instead of offline reference bots.
+- Streaming endpoints so time to first token is measured on a real stream.
+- A CI job that uses the certified / not-certified exit code to block a release automatically.
+- Authentication and multiple projects.

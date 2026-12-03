@@ -1,4 +1,4 @@
-﻿# EvalCore: technical documentation
+# EvalCore: technical documentation
 
 ## 1. Problem framing and assumptions
 Goal: a deployed service that certifies an AI application before release, with evidence a reviewer can check, and that accepts a new kind of application by adding a connector and checks, not a new service.

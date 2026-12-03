@@ -39,3 +39,27 @@
 - Cause: boot seeding re-ran about 9 evaluations, each in its own Python process (scikit-learn imported again for the ML ones). That took more than 40 seconds on my laptop, so on Render's free 0.1 CPU it takes minutes, and it repeats after every idle sleep. The AI-suggested design never considered the free-tier CPU limit.
 - Fix: a committed snapshot of recorded runs (`deploy/seed.db`, built by `scripts/build_seed_db.py`) restored into an empty store at boot (about 1.7 seconds locally). The slow background seeding stays only as a fallback. Tests cover restore, no-overwrite and missing-snapshot cases.
 - Also learned: the claim "the core never changes" needed to be stated precisely. The runner, verdict, stats, certification and report code are application-agnostic; the only application references are the plugin import and the demo seeding.
+
+## Tools used, key prompts and AI mistakes (summary for reviewers, 2 Dec 2026)
+
+### Tools used, and for what
+- Claude (chat): planning from the brief; the core (verdicts, frozen test sets, runner, certification, store, API, report); options A (RAG) and C (ML); tests; documentation drafts.
+- An AI assistant in a separate chat session : option B (chat evaluation), delivered as an installer script.
+- Manus (autonomous agent): dashboard UI polish (git commit 'Polish EvalCore evaluation dashboard', authored as Manus).
+- An AI assistant in a separate chat session : boot snapshot restore for the live site and the demo guide.
+- VS Code, pytest, GitHub and Render for tooling and hosting; Cohere for embeddings and Groq for answer generation as services under test.
+
+### Prompts that mattered (my own words, from the chat history)
+1. Pasting the brief: "Help me complete this. I want this assignment to the best of its capabilities." This led to the architecture (one core plus plugins of connector and checks), the rules enforced in code, and the schedule.
+2. "Lets leave the remailing part for now. Lets just do it to the best of capabilities we can." I decided to build all three options instead of waiting for a clarification on the brief's contradiction (all 3 vs which option).
+3. "It aint working dammit. Help me permanently fix it." (after the review gate blocked the RAG run). This produced the interactive review that shows the evidence, a sign-off bound to the content hash, and friendly CLI errors instead of tracebacks.
+4. "Give me direct copy paste codes." I changed delivery from zip files to scripts and patches I could read and apply.
+5. "Help me take things forward and finish the assignment with whats remaining." This produced the remaining checklist, technical document, diagrams, reflection, recording script and demo drill.
+6. To Manus: I asked Manus to polish the evaluation dashboard UI.
+
+### Two places the AI was wrong, and how I caught them
+1. Cached index crash (Claude). The RAG index cache stored the vectors but not the TF-IDF vocabulary, so the first run worked and a second run in the same process crashed. Caught by running the good and the weak target back to back in one process. Fixed by caching the embedder together with its vectors; a regression test covers it.
+2. Errors ignored by mean thresholds (Claude). Thresholds on mean values averaged only the calls that succeeded, so a run where most calls crashed could still pass, which breaks the rule that an error counts as a fail. Caught by reading the output of a run where every call failed (retrieval metrics showed not applicable instead of failing). Fixed so errors count as 0 inside the mean; a test covers it (tests/test_errors_in_mean.py).
+
+### Rules files for the AI
+- CLAUDE.md in the repo root: the nine non-negotiable rules (n/a is never 0, errors count as fails, p50/p95 only, frozen test sets, human review of AI-drafted cases, seeds, scores from code, core never imports apps, every verdict has reason and evidence).
