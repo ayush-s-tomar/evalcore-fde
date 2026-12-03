@@ -39,6 +39,6 @@ Record once, watch it, re-record only if you stumble badly. Calm and clear beats
 - **What would you improve?** A real database, larger human-written test sets, a fresh post-change live-provider TTFT run, and drift checks beyond univariate PSI.
 - **Did you use AI?** Yes: Claude and Manus. Say what each did (see AI_LOG.md) and that you reviewed and tested the output. Be ready to explain any file.
 
-## Live-demo duration discrepancy
+## Live demo
 
-The attached assignment PDF says the live demo is 45 minutes, while the recruiting email says 60 minutes. The five-minute recording is separate. Prepare enough material for the full 60 minutes unless the recruiter clarifies otherwise; use the extra time for the two code-change drills and edge-case questions above.
+The live demo is separate from the recording. Prepare to walk through the project, make a small code change, and test edge cases.
