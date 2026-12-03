@@ -1,4 +1,4 @@
-﻿# Research and reflection
+# Research and reflection
 
 ## One concept that shaped the approach
 Evaluation as a decision with stated uncertainty, not a single number. Papers and practice on LLM-as-a-judge show the judge itself can be biased or wrong; I hit that myself in an earlier project, where my judge marked correct answers as wrong. So scores here come from code, every interval is a seeded bootstrap, and a check abstains (not applicable, with a reason) instead of guessing. A flag says when an interval crosses a threshold, so a pass on a small sample is labelled as low confidence rather than presented as solid.
