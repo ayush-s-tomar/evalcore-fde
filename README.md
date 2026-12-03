@@ -107,3 +107,9 @@ For the local CLI, run `python -m evalcore.cli seed-demo`, then a command from `
 - PSI is a univariate feature-distribution screen; it does not establish performance degradation or detect every kind of drift.
 - Render's free-tier filesystem may reset. The snapshot restores recorded runs at startup; it is not durable production storage.
 - The captured assignment email requests a five-minute recording and a 60-minute live demo; the PDF brief states 45 minutes for the live demo. Prepare for 60 minutes unless the recruiter clarifies otherwise. The recording is separate from the live call.
+
+## Research and reflection
+
+- Concept that shaped the design: frozen, versioned test sets with a human-review gate, plus computing scores in code instead of trusting an LLM judge. An evaluation is only worth something if the same set and target give the same verdict and every verdict points to evidence.
+- Deliberately not built: an LLM-as-judge for answer quality. It adds a second unreliable model to the certification path, so retrieval, refusal and conversation checks are computed in code. Pinned-model judging is a future option.
+- Improvement with more time: durable storage (a managed Postgres) so runs survive restarts, and a live OpenAI-compatible endpoint for the chat option so time to first token is measured on a real model, not only in-process.
